@@ -1,0 +1,22 @@
+{
+  "name": "seraph",
+  "version": "1.0.0",
+  "description": "A guided flight and free exploration above the clouds",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "python3 -m http.server 8020 --bind 127.0.0.1",
+    "pages": "node build.mjs --pages",
+    "test": "node tools/check.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "@fontsource/cinzel": "^6.0.0",
+    "@fontsource/manrope": "^6.0.0",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.12"
+  }
+}

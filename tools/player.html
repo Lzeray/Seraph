@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Seraph · Bloom</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#ffdf9a;--rim:#ffefcd38}
+body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at 42% -20%,#493755,#161a30 53%,#090e1b 91%);color:#fff7e6;font:14px/1.5 system-ui,sans-serif;display:grid;place-items:center}
+main{width:min(94vw,calc((100dvh - 196px)*1.78),1080px);min-width:min(94vw,680px);padding:18px 0}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font:400 clamp(18px,4vw,27px) Georgia,serif;letter-spacing:.23em;display:flex;gap:.55em;align-items:center;margin:0 0 16px}
+h1 span{margin-bottom:0;font:500 10px system-ui;letter-spacing:.26em;color:#ffe4ae}
+header small{font-size:12px;letter-spacing:.1em;color:var(--gold);margin-bottom:14px;font-variant-numeric:tabular-nums}
+video{width:100%;display:block;max-height:76dvh;aspect-ratio:16/9;background:#080912;box-shadow:0 12px 50px #01041688;border-radius:8px}
+a{padding:7px 14px;border:1px solid #ffdf9a77;border-radius:22px;color:var(--gold);white-space:nowrap;text-decoration:none}
+button{color:#e4e6f4;border:none;border-top:1px solid var(--rim);font:inherit;text-align:left;background:none;cursor:pointer;padding:9px 2px;transition:color .25s,border-color .25s}
+button:hover,a:hover{color:white;background:#fbdb9f0b}
+button[aria-current]{color:var(--gold);border-color:var(--gold)}
+button small{display:block;color:#b1b8cf;letter-spacing:.1em;font-size:10px;font-variant-numeric:tabular-nums;margin-bottom:3px}
+button[aria-current] small{color:inherit}
+nav{display:grid;grid-template-columns:repeat(6,1fr);margin:18px 0 12px;gap:8px;font-size:clamp(11px,1.35vw,13px)}
+footer{color:#c5c6d9;font-size:12px}
+@media(max-width:720px){nav{grid-template-columns:repeat(3,1fr);font-size:12px}main{width:92vw;min-width:0}footer{font-size:11px}}
+@media(max-height:500px) and (orientation:landscape){header,footer,nav{display:none}video{max-height:100dvh;border-radius:0}main{padding:0;width:100vw;min-width:0}}
+</style>
+<main>
+<header><h1>SERAPH <span>✦ &nbsp; BLOOM</span></h1><small>02:00</small></header>
+<video playsinline controls preload="metadata" poster="data:image/jpeg;base64,POSTER" src="data:video/mp4;base64,MOVIE"></video>
+<nav aria-label="Chapters"></nav>
+<footer><span id="note">Two brief whiteouts at 0:41 and 1:23</span><a download="Seraph-Bloom-light.mp4" href="#">Save MP4 ↓</a></footer>
+</main>
+<script>
+const video=document.querySelector('video'),nav=document.querySelector('nav');
+document.querySelector('a').href=video.src;
+const chapters=CHAPTERS;
+for(const [time,label] of chapters){
+ const button=document.createElement('button');
+ const timecode=Math.round(time);
+ const small=document.createElement('small');
+ small.textContent=Math.floor(timecode/60)+':'+String(timecode%60).padStart(2,'0');
+ button.append(small,label);
+ button.onclick=()=>{video.currentTime=time;video.play().catch(()=>{})};
+ nav.append(button)
+}
+function update(){
+ const t=video.currentTime+.015;
+ chapters.forEach(([start],i)=>{
+  const button=nav.children[i];
+  if(t>=start&&t<(chapters[i+1]?.[0]??Infinity))button.setAttribute('aria-current','true');
+  else button.removeAttribute('aria-current')
+ })
+}
+video.addEventListener('timeupdate',update);
+video.addEventListener('seeked',update);update();
+video.addEventListener('error',()=>{document.querySelector('#note').textContent='Use Save MP4 to watch in your video app.'});
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||!['ArrowRight','ArrowLeft'].includes(e.code))return;
+ e.preventDefault();video.currentTime=Math.max(0,Math.min(120,video.currentTime+(e.code==='ArrowRight'?1:-1)))
+},true);
+</script>
+</html>

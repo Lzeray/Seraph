@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Seraph · A flight above the clouds</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Fly through six chapters of a floating city in one continuous shot. Take the controls above a garden of water lilies or follow the music into the clouds.">
+<meta name="theme-color" content="#1e2544"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231a2245'/%3E%3Cpath d='M16 2Q17 15 30 16Q17 17 16 30Q15 17 2 16Q15 15 16 2' fill='%23ffdf9a'/%3E%3C/svg%3E">
+<!--social-->
+<style>/**/</style></head>
+<body data-mode="home">
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="playIcon" viewBox="0 0 24 24"><path d="M7 4.7 20 12 7 19.3Z" fill="currentColor"/></symbol>
+<symbol id="pauseIcon" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.3"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3ZM16 9a4 4 0 0 1 0 6M18.5 5.8a8.6 8.6 0 0 1 0 12.4"/></symbol>
+<symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3ZM16 10l5 5m0-5-5 5"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+<symbol id="compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m16 8-2.2 5.8L8 16l2.2-5.8Z"/></symbol>
+<symbol id="replay" viewBox="0 0 24 24"><path d="M3 4v6h6M3.3 10a9 9 0 1 1 1.1 7"/></symbol>
+<symbol id="photoIcon" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></symbol>
+<symbol id="star" viewBox="0 0 36 42"><path fill="currentColor" stroke="none" d="M18 0Q20 19 36 21Q20 23 18 42Q16 23 0 21Q16 19 18 0"/></symbol>
+</svg>
+<main id="world" aria-label="Interactive 3D world"></main>
+<div id="vignette"></div>
+<div class="ui" id="tools">
+ <button class="round" id="capture" title="Save a photo (P)" aria-label="Save a photo" hidden><svg><use href="#photoIcon"/></svg></button>
+ <button class="round" id="lensButton" title="Camera settings (L)" aria-label="Camera settings" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><path d="M14.31 8l5.74 9.94M9.69 8h11.48M7.38 12l5.74-9.94M9.69 16 3.95 6.06M14.31 16H2.83M16.62 12l-5.74 9.94"/></svg></button>
+ <button class="round" id="sound" title="Mute (M)" aria-label="Mute"><svg><use href="#speaker"/></svg></button>
+ <button class="round" id="full" title="Full screen (F)" aria-label="Full screen"><svg><use href="#expand"/></svg></button>
+</div>
+<div class="panel ui" id="settings" hidden>
+ <label for="quality">Quality <output id="resolution"></output></label>
+ <select id="quality" aria-label="Render quality">
+  <option value="0">Automatic</option>
+  <option value="1280">HD · 720p</option>
+  <option value="1920">Full HD · 1080p</option>
+  <option value="2560">QHD · 1440p</option>
+  <option value="3840">Ultra HD · 4K</option>
+ </select>
+ <label for="softness" class="adjust">Lens softness <output id="strength">60%</output></label>
+ <input id="softness" type="range" min="0" max="100" step="5" value="60">
+ <label for="focusRadius" class="adjust">Focus radius <output id="radiusValue">47%</output></label>
+ <input id="focusRadius" type="range" min="15" max="90" value="47" step="1">
+ <label for="lightLevel" class="adjust">Sun glare <output id="lightValue">100%</output></label>
+ <input id="lightLevel" type="range" min="0" max="100" value="100" step="5">
+ <label class="choice"><input type="checkbox" id="sunbreaks" checked> Sun whiteouts</label>
+ <label class="choice"><input type="checkbox" id="motion" checked> Motion blur</label>
+ <label class="choice"><input type="checkbox" id="eco"> Save power · 30 fps</label>
+</div>
+<section id="home">
+ <div class="crest">
+ <svg viewBox="0 0 300 48" aria-hidden="true">
+ <g id="pinion"><path d="M135 25C114 17 99 30 55 7Q117 25 135 25M132 28Q110 35 73 21Q113 29 132 28M128 32Q111 40 95 33Z" fill="currentColor" stroke-width=".6"/><path d="M0 26h76m-37-4 5 4-5 4-5-4Z" stroke-width=".74"/></g>
+ <use href="#pinion" transform="translate(300 0) scale(-1 1)"/><circle cx="150" cy="24" r="12" stroke-width=".8"/><use href="#star" x="135" y="2" width="30" height="44"/>
+ </svg></div>
+ <h1>Seraph</h1>
+ <p class="tagline">A flight above the clouds</p>
+ <button id="begin" disabled><svg><use href="#playIcon"/></svg><span>Preparing the sky…</span></button>
+ <!--film-->
+ <div id="promise">2-minute journey <i></i> Free flight follows</div>
+</section>
+<div class="ui" id="caption"><div class="act"></div><div class="title"></div></div>
+<div class="ui" id="tour">
+ <div class="row"><button id="pause" class="round" title="Pause (Space)" aria-label="Pause"><svg><use href="#pauseIcon"/></svg></button>
+ <div id="name"></div><span id="time">0:00 / 2:00</span>
+ <button id="skip" class="pill">Free flight <svg viewBox="0 0 24 24"><path d="m5 5 7 7-7 7m8-14 7 7-7 7"/></svg></button></div>
+ <div id="rail"><div id="elapsed"></div><input id="seek" aria-label="Seek through flight" type="range" min="0" max="120" step=".05" value="0"></div>
+</div>
+<section id="free" class="ui">
+ <div id="flyLabel"><svg viewBox="0 0 36 42"><use href="#star"/></svg>Free flight</div>
+ <button id="waypoint" aria-label="Clear waypoint" hidden><span>➤</span><strong></strong><small></small> ×</button>
+ <div id="touch">
+  <div id="joystick"><div></div></div>
+  <div class="stack"><button id="up" class="round" aria-label="Rise">↑</button><button id="down" class="round" aria-label="Descend">↓</button></div>
+ </div>
+ <nav id="controls">
+  <button class="pill" id="map" aria-expanded="false"><svg><use href="#compass"/></svg>Places</button>
+  <button class="round" id="again" title="Replay journey (R)" aria-label="Replay journey"><svg><use href="#replay"/></svg></button>
+  <button class="round" id="photo" title="Save a photo (P)" aria-label="Save a photo"><svg><use href="#photoIcon"/></svg></button>
+  <button class="round" id="help" aria-expanded="false" title="Flight controls" aria-label="Flight controls">?</button>
+ </nav>
+ <div id="places" class="panel" hidden><label>Set a waypoint</label><div id="destinations"></div></div>
+ <div id="guide" class="panel" hidden>
+  <label>Flight controls</label>
+  <div class="desktop">
+   <div>Look around <span>Drag / Arrow keys</span></div><div>Move <span>W A S D</span></div>
+   <div>Rise / Descend <span>E / Q</span></div><div>Boost <span>Shift</span></div>
+   <div>Change speed <span>Scroll</span></div><div>Lens settings <span>L</span></div><div>Hide controls <span>H</span></div>
+   <div>Save a photo <span>P</span></div>
+  </div>
+  <div class="mobile">Drag the sky to look around. Move with the left stick and use the arrows to rise or descend.</div>
+  <button id="speed">Speed · 1×</button>
+ </div>
+ <div id="hint"><span class="desktop">Drag to look &nbsp; · &nbsp; WASD to fly &nbsp; · &nbsp; E / Q to rise or descend &nbsp; · &nbsp; Shift to boost</span><span class="mobile">Drag to look &nbsp; · &nbsp; Left stick to fly</span></div>
+</section>
+<div id="toast" role="status"></div>
+<div id="error" hidden><span id="errorText">This flight needs WebGL 2. Open it in a recent browser with hardware acceleration enabled.</span><!--fallback--></div>
+<script>const supports3D=!!document.createElement('canvas').getContext('webgl2');
+if(!supports3D){document.querySelector('#error').hidden=false;document.querySelector('#home').hidden=true;document.querySelector('#tools').hidden=true}</script>
+<script>if(supports3D){/*bundle*/}</script></body></html>
