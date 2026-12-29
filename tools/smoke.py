@@ -77,8 +77,29 @@ with sync_playwright() as pw:
     js("$('lensButton').click();$('sound').click()")
     assert js("$('sound').title.includes('Unmute')")
     print("All chapters, rewind, mute, softness and low power checked.", flush=True)
+
+    def check_vista(clue):
+        # A nearby meadow or floating encounter would obscure the sculpture.
+        # Check both the wildlife and the hidden encounter at each handover.
+        for target in ["#habitats button:first-child", clue]:
+            js("$('map').click()")
+            if target == clue:
+                page.locator("#wonders summary").click()
+            page.locator(target).click()
+            assert js("parseFloat(document.querySelector('#waypoint small').textContent)>55"), target
+            js("$('waypoint').click()")
+        js("$('wonders').open=false")
+
+    js("gotoSecond(0);$('skip').click()")
+    page.wait_for_function("document.body.dataset.mode==='free'")
+    check_vista("#clues button:first-child")
+    js("$('again').click()")
+    page.wait_for_function("document.body.dataset.mode==='tour'")
+    js("$('pause').click()")
     js("gotoSecond(119);$('pause').click()")
     page.wait_for_function("document.body.dataset.mode==='free'")
+    check_vista("#clues button:last-child")
+    print("Both statue views are clear of nearby rabbit meadows and encounters.", flush=True)
     page.mouse.move(260, 182)
     page.keyboard.down('w')
     js("window.startView=view.slice()")

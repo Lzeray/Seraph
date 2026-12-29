@@ -1,14 +1,15 @@
 import * as T from 'three';
 import {scene,camera,fx,vec,clamp,smooth,rgb} from './render.js';
 
-// Coordinates are also the compass targets. Hints leave the characters a surprise.
+// The optional scale anchors a pair at ground level on existing terrain.
+// Use the last grass ledge of the approach and the dry rim of the final pool.
 export const wonders=[
- ['A carrot for two','Above the first bridge',[18,49,164]],
+ ['A carrot for two','Beside the first staircase',[13,18.4,111],.72],
  ['A nap on the moon','Above the chapel',[-128,83,-168]],
  ['Side by side','Below the great dial',[25,81,-347]],
  ['Wait for me!','Near the lilies',[124,95,-489]],
  ['For you','Among the crystals',[-65,167,-755]],
- ['Room for two','At the last gate',[17,244,-1153]]
+ ['Room for two','By the last waterfall',[46,172.392,-1133],.78]
 ];
 const milk=0xfff3d9,peach=0xffb493,ink=0x472e49,pink=0xff7782,
  gold=0xffcf56,orange=0xff903e,ice=0x94dafe,blue=0x5178cd,rose=0xff4664;
@@ -73,27 +74,28 @@ function cloud(root){
  })
 }
 function bunnies(root){
- cloud(root);
  const pair=[-1,1].map(s=>toy(root,a=>{
   const fur=s<0?milk:0xffc48d;
+  a(0x687134,0,-1.59,0,.73,.027,.61);
   a(fur,0,-.82,0,.64,.78,.53);
   for(const i of [-1,1]){
    a(fur,i*.36,.96,0,.22,.74,.2,-i*.18);
    a(peach,i*.36,.98,.145,.114,.562,.058,-i*.18);
-   a(milk,i*.32,-1.34,.32,.28,.21,.25);
+   a(milk,i*.32,-1.39,.32,.28,.21,.25);
    a(fur,i*.5,-.69,.42,.18,.36,.19,i*.7)
   }
   a(fur,0,0,0,.813,.702,.65);face(a);
   a(ink,0,-.068,.66,.07,.045,.04)
  }));
  toy(root,a=>{
-  a(orange,0,1.28,.6,.38,.7,.38,PI,point);
-  for(let i=-1;i<=1;i++)a(0x70c35b,i*.12,2.11,.6,.096,.32,.086,-i*.48)
+  a(orange,0,.88,.6,.38,.7,.38,PI,point);
+  for(let i=-1;i<=1;i++)a(0x70c35b,i*.12,1.71,.6,.096,.32,.086,-i*.48)
  });
  return (t,p)=>pair.forEach((g,i)=>{
   const s=i*2-1;
-  g.position.set(s*(1.17-.26*p),2+.065*sin(t*3+i),0);
-  g.rotation.z=s*(.084+.062*p)
+  g.scale.y=1+.034*sin(t*3+i);
+  g.position.set(s*(1.17-.26*p),1.6*g.scale.y,0);
+  g.rotation.y=-s*(.084+.16*p)
  })
 }
 function kitten(root){
@@ -203,9 +205,8 @@ function teddy(root){
  return (t,p)=>{balloon.rotation.z=-.194+.14*sin(t*1.4);balloon.scale.setScalar(.87+.16*p)}
 }
 function shelter(root){
- cloud(root);
  const umbrella=toy(root,a=>{
-  a(0xd59c56,0,1.74,-.35,.064,1.675,.075);
+  a(0xd59c56,0,1.74,-.35,.064,1.76,.075);
   for(let j=-3;j<=3;j++){
    a(j%2?rose:peach,j*.607,3.613-j*j*.046,0,.58,.571,1.33,-j*.186)
   }
@@ -213,6 +214,7 @@ function shelter(root){
  });
  const chicks=[-1,1].map(s=>toy(root,a=>{
   const c=s===1?gold:milk;
+  a(0x9389b0,0,-1.26,0,.77,.024,.65);
   a(c,0,-.534,0,.734,.773,.608);
   for(const i of [-1,1]){
    a(orange,.27*i,-1.133,.239,.233,.133,.237);
@@ -222,32 +224,39 @@ function shelter(root){
  }));
  return (t,p)=>{
   umbrella.rotation.z=.045*sin(t);
-  chicks.forEach((g,i)=>{g.position.set((i*2-1)*(.984-.188*p),1.81+.064*sin(t*3+i),0);g.rotation.z=(i*2-1)*p*.087})
+  chicks.forEach((g,i)=>{
+   g.scale.y=1+.04*sin(t*3+i);
+   g.position.set((i*2-1)*(.984-.188*p),1.266*g.scale.y,0);
+   g.rotation.y=(1-i*2)*p*.16
+  })
  }
 }
 
 export function makeWonders(onFind){
  const models=[bunnies,kitten,whales,ducks,teddy,shelter];
  const all=group(scene);all.visible=false;
- const list=wonders.map(([, ,xyz],i)=>{
+ const list=wonders.map(([, ,xyz,groundScale],i)=>{
   const root=group(all),animate=models[i](root);
   const love=toy(root,a=>a(rose,0,0,0,.42,.424,.46,0,heart));
-  return {root,animate,love,center:vec(...xyz),reaction:0}
+  return {root,animate,love,center:vec(...xyz),groundScale,reaction:0}
  });
  return (t,exploring,dt)=>{
   all.visible=exploring;
   if(!exploring)return;
-  list.forEach(({root,center,animate,love},i)=>{
+  list.forEach(({root,center,groundScale,animate,love},i)=>{
    const distance=camera.position.distanceTo(center);
-   root.visible=distance<155;
+   const reach=groundScale?55:155;
+   root.visible=distance<reach;
    if(!root.visible)return;
    const near=1-smooth(11,26,distance),r=list[i];
    r.reaction+=(near-r.reaction)*(1-Math.exp(-4*dt));
    const p=r.reaction;
    if(distance<18)onFind(i);
-   root.position.copy(center);root.position.y+=-1.93+.156*sin(t*1.279+i);
+   root.position.copy(center);
+   if(!groundScale)root.position.y+=-1.93+.156*sin(t*1.279+i);
    root.rotation.y=Math.atan2(camera.position.x-center.x,camera.position.z-center.z);
-   root.scale.setScalar(1-smooth(115,155,distance));
+   const fade=smooth(groundScale?35:115,reach,distance);
+   root.scale.setScalar((groundScale??1)*(1-fade));
    animate(t,p);
    love.position.set(.03,4.45+p*.854+.104*sin(t*2),.2);
    love.scale.setScalar(p*(1+.11*sin(t*5)));

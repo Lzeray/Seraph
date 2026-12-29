@@ -1,5 +1,6 @@
 import {build} from 'esbuild';
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import {chapters} from './src/chapters.js';
 import {filmTime} from './src/weather.js';
 
@@ -9,7 +10,8 @@ const {outputFiles}=await build({entryPoints:['src/main.js'],bundle:true,format:
 const scores=['rise','quiet','wind','brook','leaves'].map(n=>'assets/'+n+'.mp3');
 const licenses=['three','@fontsource/manrope','@fontsource/cinzel'].map(n=>read('node_modules/'+n+'/LICENSE')).join('\n');
 const css=read('src/style.css').replaceAll(/FONT\((.*?)\)/g,(_,n)=>data('font/woff2','node_modules/@fontsource/'+n+'/files/'+n+'-latin-400-normal.woff2'));
-function page(online){
+function page(offlineId){
+ const online=Boolean(offlineId);
  const music=online?scores:scores.map(path=>data('audio/mpeg',path));
  const js='const ASSETS='+JSON.stringify({music})+';\n'+outputFiles[0].text;
  let html=read('src/index.html').replace('/**/',()=>css).replace('/*bundle*/',()=>js.replaceAll('</script','<\\/script'));
@@ -21,12 +23,13 @@ function page(online){
 <meta name="twitter:card" content="summary_large_image">
 <style>body.no-webgl{--cover:url('./cover.jpg')}</style>`)
    .replace('<!--film-->',`<a href="./film/" id="film"><svg aria-hidden="true"><use href="#playIcon"/></svg>Daylight film · MP4</a>`)
-   .replace('<!--offline-->','<a id="offline" download="Seraph.html" href="./Seraph.html">Download offline HTML ↓</a>')
+   .replace('<!--offline-->',`<a id="offline" download="Seraph-${offlineId}.html" href="./Seraph.html?v=${offlineId}">Download offline HTML ↓</a>`)
    .replace('<!--fallback-->','<a href="./film/">Watch the film instead →</a>');
  }
  return html+'\n<!--\n'+licenses.replaceAll('--','- -')+'-->\n';
 }
-fs.writeFileSync('index.html',page(false));
+const offline=page();
+fs.writeFileSync('index.html',offline);
 if(process.argv.includes('--pages')){
  fs.mkdirSync('_site/assets',{recursive:true});
  fs.mkdirSync('_site/film',{recursive:true});
@@ -34,7 +37,8 @@ if(process.argv.includes('--pages')){
  for(const path of scores)fs.copyFileSync(path,'_site/'+path);
  fs.copyFileSync('docs/wings.jpg','_site/cover.jpg');
  fs.copyFileSync('index.html','_site/Seraph.html');
- fs.writeFileSync('_site/index.html',page(true));
+ const offlineId=createHash('sha256').update(offline).digest('hex').slice(0,10);
+ fs.writeFileSync('_site/index.html',page(offlineId));
  const times=chapters.map(([name,t])=>[filmTime(t),name]);
  const player=read('tools/player.html')
   .replace('data:image/jpeg;base64,POSTER','../cover.jpg')
