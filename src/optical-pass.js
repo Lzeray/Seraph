@@ -7,10 +7,10 @@ export const lensState={
 export const sunControl={enabled:true};
 const ramp=(a,b,t)=>{const u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u)};
 const windows=[[1,9,16,.77],[17,20,24,.64],[38,41,46,.97],[48,52,55,.81],[57,61,67,.6],[81,85,91,1],[91,94,101,.69],[111,116,120,.5]];
-export function setLight(camera,t,strength,exploring,storm){
+export function setLight(camera,t,strength,exploring,storm,direction,night=0){
  t=cue(t);
- const [x,y,a]=solar(camera,strength);
- lensState.sun.value.set(x,y,a*(1-.83*storm));
+ const [x,y,a]=solar(camera,strength,direction);
+ lensState.sun.value.set(x,y,a*(1-.83*storm)*(1-night));
  lensState.dazzle.value=(exploring||!sunControl.enabled)?0:sunbreak(t);
  let flare=0;
  for(const [start,peak,end,k] of windows)flare+=k*ramp(start,peak,t)*(1-ramp(peak,end,t));

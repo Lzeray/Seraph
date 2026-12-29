@@ -3,6 +3,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Seraph · Bloom</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231a2245'/%3E%3Cpath d='M16 2Q17 15 30 16Q17 17 16 30Q15 17 2 16Q15 15 16 2' fill='%23ffdf9a'/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:dark;--gold:#ffdf9a;--rim:#ffefcd38}
@@ -12,6 +13,9 @@ header,footer{display:flex;align-items:center;justify-content:space-between;gap:
 h1{font:400 clamp(18px,4vw,27px) Georgia,serif;letter-spacing:.23em;display:flex;gap:.55em;align-items:center;margin:0 0 16px}
 h1 span{margin-bottom:0;font:500 10px system-ui;letter-spacing:.26em;color:#ffe4ae}
 header small{font-size:12px;letter-spacing:.1em;color:var(--gold);margin-bottom:14px;font-variant-numeric:tabular-nums}
+.back{padding:0 10px 2px;letter-spacing:0;font:20px system-ui}
+select{margin-bottom:14px;border:1px solid var(--rim);border-radius:8px;padding:6px;color:var(--gold);background:#191d36;font:13px system-ui;cursor:pointer}
+@media(max-width:375px){header h1 span{display:none}}
 video{width:100%;display:block;max-height:76dvh;aspect-ratio:16/9;background:#080912;box-shadow:0 12px 50px #01041688;border-radius:8px}
 a{padding:7px 14px;border:1px solid #ffdf9a77;border-radius:22px;color:var(--gold);white-space:nowrap;text-decoration:none}
 button{color:#e4e6f4;border:none;border-top:1px solid var(--rim);font:inherit;text-align:left;background:none;cursor:pointer;padding:9px 2px;transition:color .25s,border-color .25s}
@@ -25,14 +29,28 @@ footer{color:#c5c6d9;font-size:12px}
 @media(max-height:500px) and (orientation:landscape){header,footer,nav{display:none}video{max-height:100dvh;border-radius:0}main{padding:0;width:100vw;min-width:0}}
 </style>
 <main>
-<header><h1>SERAPH <span>✦ &nbsp; BLOOM</span></h1><small>02:00</small></header>
+<header><h1><!--back-->SERAPH <span>✦ &nbsp; BLOOM</span></h1><small>02:00</small></header>
 <video playsinline controls preload="metadata" poster="data:image/jpeg;base64,POSTER" src="data:video/mp4;base64,MOVIE"></video>
 <nav aria-label="Chapters"></nav>
 <footer><span id="note">Two brief whiteouts at 0:41 and 1:23</span><a download="Seraph-Bloom-light.mp4" href="#">Save MP4 ↓</a></footer>
 </main>
 <script>
 const video=document.querySelector('video'),nav=document.querySelector('nav');
-document.querySelector('a[download]').href=video.src;
+const download=document.querySelector('a[download]'),quality=document.querySelector('#quality');
+if(quality){
+ if(matchMedia('(max-width: 860px)').matches||navigator.connection?.saveData)quality.value='Seraph.mp4';
+ function choose(){
+  const second=video.currentTime,playing=!video.paused,speed=video.playbackRate;
+  video.src=quality.value;
+  download.href=video.src;
+  download.download=quality.value;
+  if(second)video.currentTime=second;
+  video.playbackRate=speed;
+  if(playing)video.play().catch(()=>{});
+ }
+ quality.onchange=choose;
+ choose();
+}else download.href=video.src;
 const chapters=CHAPTERS;
 for(const [time,label] of chapters){
  const button=document.createElement('button');
@@ -55,7 +73,7 @@ video.addEventListener('timeupdate',update);
 video.addEventListener('seeked',update);update();
 video.addEventListener('error',()=>{document.querySelector('#note').textContent='Use Save MP4 to watch in your video app.'});
 document.addEventListener('keydown',e=>{
- if(e.altKey||e.ctrlKey||e.metaKey||!['ArrowRight','ArrowLeft'].includes(e.code))return;
+ if(e.target===quality||e.altKey||e.ctrlKey||e.metaKey||!['ArrowRight','ArrowLeft'].includes(e.code))return;
  e.preventDefault();video.currentTime=Math.max(0,Math.min(120,video.currentTime+(e.code==='ArrowRight'?1:-1)))
 },true);
 </script>

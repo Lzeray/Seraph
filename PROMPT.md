@@ -12,4 +12,6 @@ Keep the center of the image sharp, with soft, spreading light and much stronger
 
 Write an original score. Start quietly, build tension with violin and very fast drums, move the camera a little faster through the energetic section, and bring it back to calm for the ending. In free flight, keep the music gentle. Let me hear the water as I skim the pools and the trees as I fly under their branches.
 
+In free flight, let me steer with the mouse while moving. Add a key to hide and lock the cursor so I can look around without holding a mouse button. Show the shortcut on the side and let me descend with Ctrl. Let me experience the same place at night, dawn, day and evening. Hide small, kind surprises in the world that anyone can understand when they find them.
+
 Make this playable in a browser with a clean English interface. Check the actual scene in motion, polish it as far as the hardware allows and export a high-quality video that is easy to share.

@@ -8,9 +8,9 @@ A continuous two-minute flight through a floating city, followed by open explora
 
 ## Play
 
-Click **Begin ascent** for the guided journey. Press **Free flight** at any moment to keep exploring from that exact position. No account or install is needed. The live world requires WebGL 2 and hardware acceleration. **Watch film** plays the same journey as video.
+Click **Begin ascent** for the guided journey. Press **Free flight** at any moment to keep exploring from that exact position. No account or install is needed. The live world requires WebGL 2 and hardware acceleration. **Watch film** plays the same journey as video. The player starts at 1080p on large screens and 720p on small screens or with data saving enabled. Switch quality at any time and use **Save MP4** to download the selected version.
 
-For offline play, save **Seraph.html** and open the file in a browser. Building from source with `npm ci` and `npm run build` creates the same standalone file as **index.html**. It includes the renderer, world, typefaces, two instrumental scores, wind, water and rustling trees. Offline play uses no network requests. If a browser policy restricts local HTML files, run `npm start` with Python 3 installed and visit [localhost](http://127.0.0.1:8020/).
+For offline play, press **L** and choose **Download offline HTML**, then open **Seraph.html** in a browser. Building from source with `npm ci` and `npm run build` creates the same standalone file as **index.html**. It includes the renderer, world, typefaces, two instrumental scores, wind, water and rustling trees. Offline play uses no network requests. If a browser policy restricts local HTML files, run `npm start` with Python 3 installed and visit [localhost](http://127.0.0.1:8020/).
 
 The 3D world renders on your device. Press **L** for the lens menu. **Automatic** adapts resolution to device performance. You can also lock the render size at HD, Full HD, QHD or Ultra HD. The pixel counter shows the actual dimensions for the window shape. 4K needs a capable GPU. Select **Save power** in the lens menu to cap the frame rate at 30 and reduce the render resolution. The app suspends playback in background tabs. Resume the tour with Space when you return.
 
@@ -29,6 +29,14 @@ Two sun breaks briefly turn the view white around 0:41 and 1:23. Turn off **Sun 
 
 Look to the left around 0:39 for a small dedication. Choose Vesper Chapel in **Places** to mark it on the flight compass. The arrow shows which way to turn. Fly toward the diamond once aligned. Click the marker to clear it. Selecting a location never moves the camera.
 
+## Free flight
+
+Press **C** or select **Lock mouse** on the left. The cursor disappears and a small dot marks the center. Move the mouse to turn while flying with WASD. Press **Esc** or **C** to release. Dragging also works with the keyboard. In embedded browsers that restrict mouse capture, open the [standalone site](https://lzeray.github.io/Seraph/) or use drag.
+
+Open the time control on the left to choose **Night**, **Dawn**, **Day** or **Evening**. **Auto** completes one cycle every four minutes. **T** steps through the four moods and back to Auto, including while the mouse is locked. The sky, sun, stars, fog and light on the buildings change smoothly. Replaying the film restores its own lighting.
+
+There are six little encounters, one near each chapter. Search on your own or open **Places → Little wonders** and pick a clue. Fly close enough to say hello. The creatures respond to your presence and a heart appears. Discoveries stay in this browser when local storage is available.
+
 | The Prelude | Ultimate Paradice | Ascended |
 | --- | --- | --- |
 | ![Lotus garden](docs/lotus.jpg) | ![Turning frames in a cloud bank](docs/storm.jpg) | ![Angel at sunset](docs/evening.jpg) |
@@ -40,9 +48,12 @@ Look to the left around 0:39 for a small dedication. Choose Vesper Chapel in **P
 | Journey | Pause or resume | Space |
 | Journey | Seek | Drag the timeline or use ← / → for one second |
 | Journey | Take control here | Free flight |
-| Free flight | Look around | Drag the view or use arrow keys |
+| Free flight | Lock or release the mouse | C to toggle, Esc to release |
+| Free flight | Look around | Move the locked mouse, drag or use arrow keys |
 | Free flight | Fly and strafe | W A S D |
-| Free flight | Rise or descend | E or Space / Q |
+| Free flight | Rise | Space or E |
+| Free flight | Descend | Ctrl or Q. Use Q when combining with W to avoid browser shortcuts. |
+| Free flight | Change time of day | T or the time control on the left |
 | Free flight | Accelerate | Hold Shift |
 | Free flight | Change speed | Scroll or click the speed control under ? |
 | Free flight | Set a waypoint | G or Places |
@@ -67,6 +78,7 @@ Lens softness controls the spread of colors at the edge of vision. Focus radius 
 Use Node.js 20+ and npm. Run `npm ci` and `npm run build` to recreate index.html. The cloud textures are already included. Run `node tools/check.mjs` to validate the camera, weather, sun breaks and spatial audio. The optional smoke test needs Python, Playwright and Chromium. Run `python3 tools/smoke.py` from the project directory.
 
 - **src/world.js**, **src/chapters.js**, **src/flight.js** and **src/pace.js** define the landmarks, chapter timing and camera spline.
+- **src/daylight.js** and **src/wonders.js** implement the free-flight sky cycle and six animated encounters.
 - **src/architecture.js**, **src/shrines.js**, **src/grove.js**, **src/blossom.js**, **src/petals.js**, **src/springs.js** and **src/swifts.js** build the scenery from procedural 3D geometry.
 - **src/weather.js**, **src/optical-pass.js**, **src/solar.js**, **src/render.js**, **src/visibility.js**, **src/materials.js** and **src/wind.js** implement shading, visibility, lens effects, motion and wind.
 - **src/sound.js** and **src/ambience.js** handle Web Audio playback, fades, loops and seeking.
@@ -80,20 +92,29 @@ npm run build
 
 ## GitHub Pages
 
-The site uses only static files. `npm run pages` writes the interactive page, audio assets, offline edition and video player to **_site/**. Place a two-minute H.264 MP4 in **_site/film/Seraph.mp4** to serve the film locally. The deployment workflow retrieves that MP4 from the dedicated [film branch](https://github.com/Lzeray/Seraph/tree/film) to keep source checkouts small. Use GitHub Actions as the Pages source, then push to main or run the workflow manually. The site works under a repository subpath.
+The site uses only static files. `npm run pages` writes the interactive page, audio assets, offline edition and video player to **_site/**. The deployment workflow retrieves the two MP4s from the dedicated [film branch](https://github.com/Lzeray/Seraph/tree/film). Use GitHub Actions as the Pages source, then push to main or run the workflow manually. The site works under a repository subpath.
+
+To preview the site locally with both video resolutions, run these commands after `npm ci`.
+
+```sh
+npm run pages
+git fetch origin film
+git archive FETCH_HEAD Seraph.mp4 Seraph-1080p.mp4 | tar -x -C _site/film
+python3 -m http.server 8020 --directory _site --bind 127.0.0.1
+```
 
 ## Optional film export
 
-With the browser build ready, use Python 3, Playwright, Chromium and FFmpeg with libx264. Render to a fresh directory. On a software renderer this may take many minutes. The resulting 2,880 frames require about 900 MB.
+With the browser build ready, use Python 3, Playwright, Chromium and FFmpeg with libx264. Render to a fresh directory. On a software renderer this may take many minutes. Allow 2 GB for 2,880 Full HD frames. Use `--height 720` for a smaller capture.
 
 ```sh
-python3 tools/capture.py /tmp/seraph-frames
+python3 tools/capture.py /tmp/seraph-frames --height 1080
 python3 tools/export.py /tmp/seraph-frames /tmp/seraph-film
 ```
 
 To inspect an exported video, install NumPy and run `python3 tools/inspect_film.py /tmp/seraph-film/Seraph-Bloom.mp4`. This checks the chapter markers, frame count, whiteout timing and sudden frame changes.
 
-The exporter packages a chaptered 720p MP4, a lightweight 360p MP4, a ZIP of the smaller film and a standalone HTML video player. It uses the embedded tour MP3 by default. To use your own 120-second stereo mix, pass a WAV file as a third argument to export.py. The release film was encoded from a lossless mix.
+The exporter packages a chaptered MP4 at the capture resolution, a lightweight 360p MP4, a ZIP of the smaller film and a standalone HTML video player. It uses the embedded tour MP3 by default. To use your own 120-second stereo mix, pass a WAV file as a third argument to export.py. The published film was encoded from a lossless mix.
 
 **tools/positions.mjs** exports projected sunlight coordinates. The older **tools/diffuse.cpp** utility is retained for raw frames from earlier builds. The Bloom render already includes the full optical pass.
 

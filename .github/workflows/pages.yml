@@ -29,7 +29,7 @@ jobs:
           npm ci --no-audit --no-fund
           npm test
           npm run pages
-      - name: Check out the HD film separately
+      - name: Check out the HD and Full HD films separately
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: film
@@ -37,8 +37,8 @@ jobs:
           persist-credentials: false
       - name: Include movie and verify the site
         run: |
-          cp movie/Seraph.mp4 _site/film/Seraph.mp4
-          for f in index.html cover.jpg Seraph.html film/index.html film/Seraph.mp4 assets/{rise,quiet,wind,brook,leaves}.mp3; do
+          cp movie/{Seraph,Seraph-1080p}.mp4 _site/film/
+          for f in index.html cover.jpg Seraph.html film/index.html film/{Seraph,Seraph-1080p}.mp4 assets/{rise,quiet,wind,brook,leaves}.mp3; do
             test -s "_site/$f"
           done
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

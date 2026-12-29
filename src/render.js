@@ -15,22 +15,33 @@ export const range=(a,b)=>a+(b-a)*rand();
 export const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.24,780);
 export const fx={storm:{value:0},rockMap:{value:mineral()},clock:{value:0},beat:{value:0},day:{value:0},dusk:{value:0},grove:{value:0},ruins:{value:0},dawn:{value:0},wind:{value:0}};
 export const events=[];
+// Zero time weights preserve the hand-lit camera route.
+fx.cycle={value:new T.Vector4(0,0,0,0)};
+fx.sunPath={value:vec()};
 const haze=`
 uniform float clock,beat,day,dusk,grove,ruins,dawn,wind,storm;
+uniform vec4 cycle;
+uniform vec3 sunPath;
+float skyWeight(){return dot(cycle,vec4(1.));}
+vec3 palette(vec3 original,vec3 night,vec3 sunrise,vec3 noon,vec3 sunset){
+ return original*(1.-skyWeight())+night*cycle.x+sunrise*cycle.y+noon*cycle.z+sunset*cycle.w;
+}
 vec3 horizon(vec3 dir){
  vec3 color=mix(vec3(.64,.847,1.),vec3(1.,.806,.644),day);
  color=mix(color,vec3(.68,.65,.95),dusk);
  color=mix(color,vec3(1.,.844,.63),dawn);
  color=mix(color,vec3(.95,.694,.506),ruins);
- float glow=pow(max(0.,dot(dir, normalize(vec3(.39+day*.45,.335+day*.13,-1.)))),5.);
+ float glow=pow(max(0.,dot(dir,normalize(sunPath))),5.)*(1.-cycle.x);
  color=mix(color,vec3(.39,.46,.61),storm*.92);
- return mix(mix(color,vec3(1.,.959,.88),glow*.71),vec3(.95,.94,.76),grove*.94);
+ color=mix(mix(color,vec3(1.,.959,.88),glow*.71),vec3(.95,.94,.76),grove*.94);
+ vec3 sky=palette(color,vec3(.155,.185,.366),vec3(1.,.705,.583),vec3(.73,.903,1.),vec3(1.,.45,.242));
+ return sky*(1.-.33*skyWeight()*storm)+glow*vec3(.25,.36,.25)*skyWeight();
 }
 vec3 fog(vec3 col,vec3 delta){
  float d=length(delta);
  vec3 dir=delta/max(.01,d);
- vec3 hz=mix(horizon(dir),vec3(.32,.54,.91),smoothstep(.0,.68,dir.y)*.65);
- hz=mix(hz,vec3(.46,.61,.92),smoothstep(.15,.80,-dir.y)*.74);
+ vec3 hz=mix(horizon(dir),vec3(.32,.54,.91),smoothstep(.0,.68,dir.y)*.65*(1.-cycle.x));
+ hz=mix(hz,vec3(.46,.61,.92),smoothstep(.15,.80,-dir.y)*.74*(1.-cycle.x));
  float fog=1.-exp(-pow(max(d-23.,0.)*(.00435+grove*.0038+ruins*.0063),1.48));
  return mix(col,hz,fog*.99);
 }
@@ -48,23 +59,28 @@ const sky=new T.Mesh(new T.SphereGeometry(710,52,32),new T.ShaderMaterial({
   mid=mix(mid,vec3(.214,.136,.54),dusk);
   mid=mix(mid,vec3(.847,.564,.492),ruins);
   mid=mix(mid,vec3(.364,.644,.838),dawn);
-  mid=mix(mid,vec3(.32,.68,.78),grove);vec3 c=mix(horizon(d),mid,smoothstep(-.075,.345,y));
+  mid=mix(mid,vec3(.32,.68,.78),grove);
+  mid=palette(mid,vec3(.052,.073,.185),vec3(.607,.572,.839),vec3(.16,.586,.99),vec3(.575,.217,.437));
+  zen=palette(zen,vec3(.015,.023,.091),vec3(.126,.219,.55),vec3(.036,.246,.684),vec3(.062,.047,.223));
+  vec3 c=mix(horizon(d),mid,smoothstep(-.075,.345,y));
   c=mix(c,zen,smoothstep(.15,.95,y));
-  c=mix(c,vec3(.22,.40,.73),smoothstep(.09,.9,-d.y));
-  vec3 light=normalize(vec3(.39+day*.45,.335+day*.13,-1.));
+  c=mix(c,palette(vec3(.22,.40,.73),vec3(.024,.037,.13),vec3(.59,.452,.667),vec3(.279,.554,.845),vec3(.443,.134,.295)),smoothstep(.09,.9,-d.y));
+  vec3 light=normalize(sunPath);
+  vec3 unlit=c;
   float sun=length(d-light);
   float a=atan(d.y-light.y,d.x-light.x);
   float rays=.5+.2*cos(a*7.+clock*.013)+.11*sin(a*22.-clock*.017)+.18*sin(a*39.+.1*sin(clock*.2))+.07*cos(a*93.);
   c+=vec3(1.,.83,.56)*(.28*exp(-sun*4.)+.62*exp(-sun*13.)+.055/(.055+sun*sun*21.));
   c+=vec3(.9,.95,1.)*rays*exp(-sun*3.)*.28;
   c+=vec3(1.,.94,.76)*(1.-smoothstep(.031,.035,sun)+.26*band(sun-.073,.0004)+.14*band(sun-.217,.00033));
+  c=mix(c,unlit,cycle.x);
   vec3 moon=normalize(vec3(-.495,.435,-1.));
   float dist=length(d-moon);
   vec3 right=normalize(cross(moon,vec3(0,1,0))),up=cross(right,moon);
   vec2 p=vec2(dot(d,right),dot(d,up));
   vec3 normal=vec3(p/.162,sqrt(max(0.,1.-pow(dist/.162,2.))));
   float shine=smoothstep(-.48,.9,dot(normal,normalize(vec3(.85,.46,-.3))));
-  c+=vec3(.6,.81,1.)*exp(-7.*abs(dist-.16))*.106;
+  c+=vec3(.6,.81,1.)*exp(-7.*abs(dist-.16))*(.106+.29*cycle.x);
   c=mix(c,mix(c*.79,vec3(.98,.96,1.),shine),.83*(1.-smoothstep(.161,.163,dist)));
   c+=vec3(.67,.87,1.)*(band(dist-.162,.0005)*.51+band(dist-.198,.0002)*.38+band(dist-.209,.0001)*.32);
   float ring=length(vec2(p.x*.953-p.y*.3,(p.y*.953+p.x*.3)*4.3));
@@ -73,11 +89,15 @@ const sky=new T.Mesh(new T.SphereGeometry(710,52,32),new T.ShaderMaterial({
   vec2 tile=floor(grid);
   float h=hash(tile);
   vec2 q=fract(grid)-vec2(.17+h*.66,.17+hash(tile+5.)*.66);
-  float star=smoothstep(.85,1.,h)*smoothstep(.0,.42,d.y);
+  float star=smoothstep(.85-cycle.x*.25,1.,h)*smoothstep(.0,.42,d.y);
+  if(cycle.x>0.){
+   float veil=exp(-abs(d.y-.52-.25*sin(3.*d.x+1.9*d.z)) * 14.);
+   c+=cycle.x*(vec3(.06,.069,.154)*veil+vec3(.63,.81,1.)*star*exp(-length(q)*6.));
+  }
   c+=vec3(.9,.93,1.)*star*(.79+.2*sin(clock*1.35+h*314.))*exp(-length(q)*12.);
   if(storm>.001){
-   c=mix(c,vec3(.092,.116,.241)+vec3(.25,.275,.36)*(1.-y),storm*.86);
-   c+=vec3(.74,.50,.31)*storm*.11*exp(-sun*4.);
+   c=mix(c,(vec3(.092,.116,.241)+vec3(.25,.275,.36)*(1.-y))*(1.-.56*cycle.x),storm*.86);
+   c+=vec3(.74,.50,.31)*storm*.11*exp(-sun*4.)*(1.-cycle.x);
   }
   gl_FragColor=vec4(c,1.);
  }`
@@ -115,7 +135,7 @@ const building=new T.ShaderMaterial({
       vec3 n=normalize(N);
       if(!gl_FrontFacing)n=-n;
       vec3 eye=normalize(cameraPosition-P);
-      vec3 sun=normalize(vec3(.66,.79,.38));
+      vec3 sun=normalize(mix(vec3(.66,.79,.38),mix(sunPath,vec3(-.495,.435,-1.),cycle.x),skyWeight()));
       float diffuse=max(0.,dot(n,sun));
       float skyLight=.5+.5*n.y;
       float rim=pow(1.-abs(dot(n,eye)),3.);
@@ -157,6 +177,14 @@ const building=new T.ShaderMaterial({
           color*=mix(vec3(1.),foliage,grove*.94);
           color+=vec3(.125,.116,.044)*grove*shade*shade*skyLight;
         }
+      }
+      if(finish<1.5 && skyWeight()>.001){
+        float moonEdge=pow(max(dot(n,normalize(vec3(-.495,.435,-1.))),0.),2.);
+        vec3 silver=vec3(.23,.41,.8)*(rim*.32+moonEdge*.18);
+        vec3 night=color*vec3(.27,.376,.639)+silver;
+        if(finish>.5)night+=vec3(.08,.091,.132)*rim;
+        color=palette(color,night,color*vec3(1.12,.884,.876),color*vec3(1.01,1.055,1.11),
+          color*vec3(.957,.645,.647)+vec3(.29,.103,.015)*rim*diffuse);
       }
       gl_FragColor=vec4(fog(color,P-cameraPosition),1.);
     }`
@@ -293,6 +321,9 @@ export function finishClouds(){
     float high=smoothstep(.37,.84,st.y);
     heavy+=vec3(.45,.34,.235)*high*smoothstep(.81,1.,c.r);
     c=mix(c,heavy,shade);
+    vec3 pearl=c*vec3(.132,.178,.358)+vec3(.048,.083,.194)*high*high;
+    c=palette(c,pearl,c*vec3(1.12,.887,.903),c*vec3(.988,1.02,1.09),
+        c*vec3(.93,.543,.618)+vec3(.182,.054,.012)*high);
     float cover=tex.a*alpha*(1.+.22*shade);
     gl_FragColor=vec4(c,clamp(cover,0.,1.)*smoothstep(10.,56.,d)*(1.-smoothstep(505.,750.,d)));
    }`
@@ -455,18 +486,25 @@ export function resize(scale=1,snapshot=false,target=0){
  buffer.setSize(canvas.width,canvas.height);
  camera.aspect=w/h;camera.updateProjectionMatrix();grade.uniforms.aspect.value=w/h;
 }
-export function paint(t,beat=0,flash=0,edge=0,exploring=false){
+export function paint(t,beat=0,flash=0,edge=0,cycle=null){
  fx.clock.value=t;fx.beat.value=beat;fx.storm.value=front(camera.position.z,t);
  fx.grove.value=smooth(-334,-429,camera.position.z)*(1.-smooth(-562,-663,camera.position.z))*smooth(6,87,camera.position.x);
  fx.ruins.value=smooth(39,-59,camera.position.z)*(1.-smooth(-201,-310,camera.position.z));
  fx.dawn.value=smooth(-50,90,camera.position.z);
  fx.day.value=smooth(-490,-1100,camera.position.z);
  fx.dusk.value=smooth(5,-260,camera.position.z)*(1.-smooth(-285,-525,camera.position.z));
+ const w=fx.cycle.value;
+ if(cycle)w.fromArray(cycle);else w.set(0,0,0,0);
+ const original=1-w.x-w.y-w.z-w.w;
+ const sun=fx.sunPath.value.set(
+  (.39+.45*fx.day.value)*original+.63*w.x-.54*w.y+.32*w.z+.72*w.w,
+  (.335+.13*fx.day.value)*original-.72*w.x+.125*w.y+.75*w.z+.155*w.w,-1
+ );
  sky.position.copy(camera.position);
  grade.uniforms.flash.value=flash;grade.uniforms.edge.value=edge;
  camera.updateMatrixWorld();
  for(const fn of events)fn(t);
- setLight(camera,t,optics.softness.value,exploring,fx.storm.value);
+ setLight(camera,t,optics.softness.value,!!cycle,fx.storm.value,sun,w.x);
  filter(camera,detail,Math.max(fx.ruins.value,fx.grove.value));
  gl.setRenderTarget(buffer);gl.render(scene,camera);
  gl.setRenderTarget(null);gl.render(post,postCam)

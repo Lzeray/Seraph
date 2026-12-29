@@ -43,6 +43,7 @@
  <label class="choice"><input type="checkbox" id="sunbreaks" checked> Sun whiteouts</label>
  <label class="choice"><input type="checkbox" id="motion" checked> Motion blur</label>
  <label class="choice"><input type="checkbox" id="eco"> Save power · 30 fps</label>
+ <!--offline-->
 </div>
 <section id="home">
  <div class="crest">
@@ -65,6 +66,20 @@
 </div>
 <section id="free" class="ui">
  <div id="flyLabel"><svg viewBox="0 0 36 42"><use href="#star"/></svg>Free flight</div>
+ <div id="flightOptions">
+  <button id="lock" aria-pressed="false" aria-keyshortcuts="C"><kbd>C</kbd><span>Lock mouse</span></button>
+  <button id="skyButton" aria-label="Time of day" aria-expanded="false" aria-controls="skyPanel" aria-keyshortcuts="T" title="Time of day (T)">
+   <kbd>T</kbd><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.3"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2.2 2.2m11.6 11.6L20 20M4 20l2.2-2.2M17.8 6.2 20 4"/></svg>
+   <span>Day · Auto</span>
+  </button>
+  <div id="skyPanel" class="panel" role="group" aria-label="Time of day" hidden>
+   <label>Time of day</label>
+   <button data-phase="-1" aria-pressed="true">Auto <small>4 min cycle</small></button>
+   <button data-phase="0">Night</button><button data-phase="1">Dawn</button>
+   <button data-phase="2">Day</button><button data-phase="3">Evening</button>
+  </div>
+ </div>
+ <div id="aim" aria-hidden="true"></div>
  <button id="waypoint" aria-label="Clear waypoint" hidden><span>➤</span><strong></strong><small></small> ×</button>
  <div id="touch">
   <div id="joystick"><div></div></div>
@@ -76,22 +91,29 @@
   <button class="round" id="photo" title="Save a photo (P)" aria-label="Save a photo"><svg><use href="#photoIcon"/></svg></button>
   <button class="round" id="help" aria-expanded="false" title="Flight controls" aria-label="Flight controls">?</button>
  </nav>
- <div id="places" class="panel" hidden><label>Set a waypoint</label><div id="destinations"></div></div>
+ <div id="places" class="panel" hidden>
+  <label>Set a waypoint</label><div id="destinations"></div>
+  <details id="wonders"><summary>Little wonders <span id="foundCount"></span></summary>
+   <p>Follow a clue and fly close to say hello.</p><div id="clues"></div>
+  </details>
+ </div>
  <div id="guide" class="panel" hidden>
   <label>Flight controls</label>
   <div class="desktop">
-   <div>Look around <span>Drag / Arrow keys</span></div><div>Move <span>W A S D</span></div>
-   <div>Rise / Descend <span>E / Q</span></div><div>Boost <span>Shift</span></div>
+   <div>Look around <span>Drag / Arrow keys</span></div><div>Lock / Release mouse <span>C / Esc</span></div>
+   <div>Move <span>W A S D</span></div><div>Rise <span>Space / E</span></div>
+   <div>Descend <span>Ctrl / Q</span></div><div>Boost <span>Shift</span></div>
+   <div>Time of day <span>T</span></div>
    <div>Change speed <span>Scroll</span></div><div>Lens settings <span>L</span></div><div>Hide controls <span>H</span></div>
    <div>Save a photo <span>P</span></div>
   </div>
   <div class="mobile">Drag the sky to look around. Move with the left stick and use the arrows to rise or descend.</div>
   <button id="speed">Speed · 1×</button>
  </div>
- <div id="hint"><span class="desktop">Drag to look &nbsp; · &nbsp; WASD to fly &nbsp; · &nbsp; E / Q to rise or descend &nbsp; · &nbsp; Shift to boost</span><span class="mobile">Drag to look &nbsp; · &nbsp; Left stick to fly</span></div>
+ <div id="hint"><span class="desktop">WASD to fly &nbsp; · &nbsp; Space to rise &nbsp; · &nbsp; Ctrl to descend &nbsp; · &nbsp; Shift to boost</span><span class="mobile">Drag to look &nbsp; · &nbsp; Left stick to fly</span></div>
 </section>
 <div id="toast" role="status"></div>
 <div id="error" hidden><span id="errorText">This flight needs WebGL 2. Open it in a recent browser with hardware acceleration enabled.</span><!--fallback--></div>
 <script>const supports3D=!!document.createElement('canvas').getContext('webgl2');
-if(!supports3D){document.querySelector('#error').hidden=false;document.querySelector('#home').hidden=true;document.querySelector('#tools').hidden=true}</script>
+if(!supports3D){document.querySelector('#error').hidden=false;document.querySelector('#home').hidden=true;document.querySelector('#tools').hidden=true;document.body.classList.add('no-webgl')}</script>
 <script>if(supports3D){/*bundle*/}</script></body></html>

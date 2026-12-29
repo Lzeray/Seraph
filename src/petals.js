@@ -29,6 +29,7 @@ export const flowerFragment=`
  varying vec2 petal;
  varying float distanceToEye;
  uniform float storm,grove;
+ uniform vec4 cycle;
  void main(){
    float u=petal.x,v=abs(petal.y);
    vec3 color=mix(tint*vec3(.74,.37,.71),tint,smoothstep(.04,.69,u));
@@ -36,5 +37,7 @@ export const flowerFragment=`
    color=mix(vec3(1.,.82,.33),color,smoothstep(.08,.27,u));
    color+=vec3(.17,.14,.12)*exp(-v*v*70.)*u;
    color*=1.-.33*storm;
-   gl_FragColor=vec4(mix(color,vec3(.91,.855,.79),smoothstep(16.,166.-grove*36.,distanceToEye)*.9),1.);
+   vec3 petalLight=mix(color,vec3(.91,.855,.79),smoothstep(16.,166.-grove*36.,distanceToEye)*.9);
+   petalLight*=vec3(1.)-cycle.x*vec3(.55,.53,.27)-cycle.w*vec3(.04,.19,.16);
+   gl_FragColor=vec4(petalLight,1.);
  }`;

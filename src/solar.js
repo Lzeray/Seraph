@@ -3,9 +3,10 @@ const ray=new Vector3();
 const ease=(a,b,x)=>{const u=Math.max(0,Math.min(1,(x-a)/(b-a)));return u*u*(3-2*u)};
 // Map the sky shader's celestial disc through the actual view and lens.
 // Forward scatter persists even when intervening stone hides the disc.
-export function solar(camera,strength=.6){
+export function solar(camera,strength=.6,direction=null){
  const day=ease(-490,-1100,camera.position.z);
- ray.set(.39+day*.45,.335+day*.13,-1);
+ if(direction)ray.copy(direction);
+ else ray.set(.39+day*.45,.335+day*.13,-1);
  ray.transformDirection(camera.matrixWorldInverse);
  if(ray.z>=-.05)return [5,5,0];
  ray.applyMatrix4(camera.projectionMatrix);

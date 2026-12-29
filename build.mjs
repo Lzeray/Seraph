@@ -19,8 +19,10 @@ function page(online){
 <meta property="og:type" content="website">
 <meta property="og:description" content="A two-minute flight through six chapters. Take control anywhere and explore a city above the clouds.">
 <meta property="og:image" content="https://lzeray.github.io/Seraph/cover.jpg">
-<meta name="twitter:card" content="summary_large_image">`)
+<meta name="twitter:card" content="summary_large_image">
+<style>body.no-webgl{--cover:url('./cover.jpg')}</style>`)
    .replace('<!--film-->',`<a href="./film/" id="film"><svg aria-hidden="true"><use href="#playIcon"/></svg>Watch film</a>`)
+   .replace('<!--offline-->','<a id="offline" download="Seraph.html" href="./Seraph.html">Download offline HTML ↓</a>')
    .replace('<!--fallback-->','<a href="./film/">Watch the film instead →</a>');
  }
  return html+'\n<!--\n'+licenses.replaceAll('--','- -')+'-->\n';
@@ -37,10 +39,13 @@ if(process.argv.includes('--pages')){
  const times=chapters.map(([name,t])=>[filmTime(t),name]);
  const player=read('tools/player.html')
   .replace('data:image/jpeg;base64,POSTER','../cover.jpg')
-  .replace('data:video/mp4;base64,MOVIE','./Seraph.mp4')
+  .replace('src="data:video/mp4;base64,MOVIE"','')
   .replace('CHAPTERS',JSON.stringify(times))
   .replace('Seraph-Bloom-light.mp4','Seraph.mp4')
-  .replace('<h1>SERAPH','<h1><a class="back" href="../" aria-label="Return to the 3D flight">←</a>SERAPH')
-  .replace('</style>','.back{padding:0 10px 2px;letter-spacing:0;font:20px system-ui}video{object-fit:contain}</style>');
+  .replace('<!--back-->','<a class="back" href="../" aria-label="Return to the 3D flight">←</a>')
+  .replace('<small>02:00</small>',`<select id="quality" aria-label="Film quality">
+    <option value="Seraph-1080p.mp4">1080p</option>
+    <option value="Seraph.mp4">720p</option>
+   </select>`);
  fs.writeFileSync('_site/film/index.html',player);
 }

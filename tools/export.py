@@ -42,7 +42,7 @@ def encode(frames, output, audio):
     with TemporaryDirectory() as tmp:
         info=Path(tmp)/'chapters.ini'
         metadata(info)
-        print('Encoding 720p',flush=True)
+        print('Encoding the film at the original capture resolution',flush=True)
         run('-threads','2','-framerate','24','-i',frames/'%04d.jpg','-i',audio,'-i',info,
             '-map','0:v','-map','1:a','-map_metadata','2','-map_chapters','2',
             '-vf','fade=out:st=118.55:d=1.44:color=0xfff9ed,scale=out_color_matrix=bt709,format=yuv420p',

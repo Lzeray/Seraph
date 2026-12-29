@@ -8,6 +8,8 @@ import {lensState,sunControl} from './optical-pass.js';
 import {view,tourFov} from './flight.js';
 import * as sound from './sound.js';
 import {gusts,localWind} from './wind.js';
+import {createDaylight,phases} from './daylight.js';
+import {makeWonders,wonders} from './wonders.js';
 
 const $=q=>document.querySelector(q);
 const body=document.body,seek=$('#seek'),caption=$('#caption'),rail=$('#rail');
@@ -20,6 +22,7 @@ const keys=new Set(),velocity=vec(),intent=vec(),angles=new T.Euler(0,0,0,'YXZ')
 const stick={x:0,y:0,id:null},joy=$('#joystick');
 let eco=false,quality=0;
 const before=new T.Quaternion();
+const daylight=createDaylight();
 const gentle=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const acts=['I','II','III'];
 const toast=(text,duration=2100)=>{
@@ -28,7 +31,8 @@ const toast=(text,duration=2100)=>{
  messageTimer=setTimeout(()=>$('#toast').classList.remove('show'),duration)
 };
 function panel(which){
- for(let [name,id] of [['places','map'],['guide','help'],['settings','lensButton']]){
+ if(which)unlock();
+ for(let [name,id] of [['places','map'],['guide','help'],['settings','lensButton'],['skyPanel','skyButton']]){
   const open=name===which&&$('#'+name).hidden;
   $('#'+name).hidden=!open;
   $('#'+id).setAttribute('aria-expanded',open);
@@ -67,6 +71,7 @@ function pause(on){
 }
 async function launch(){
  if(loading)return;
+ unlock();
  loading=true;
  $('#begin span').textContent='Taking flight…';$('#begin').disabled=true;
  const ok=await sound.prepare();
@@ -85,6 +90,8 @@ function release(auto=false){
  worldClock=pos;
  view(cue(pos),camera);
  ui('free');setCamera();
+ daylight.reset(pos<29?1:pos<89?2:3);
+ showTime();
 
  $('#hint').classList.add('show');
  clearTimeout(hintTimer);hintTimer=setTimeout(()=>$('#hint').classList.remove('show'),8000)
@@ -94,7 +101,7 @@ function measure(){
  $('#resolution').value=canvas.width+' × '+canvas.height;
  dirty=true
 }
-let waypoint=null;
+let waypoint=null,secret=-1;
 function guide(){
  if(!waypoint)return;
  const direction=waypoint.clone().sub(camera.position);
@@ -108,19 +115,52 @@ function guide(){
  arrow.textContent=aligned?'◆':'➤';
  arrow.style.transform='rotate('+bearing+'rad)';
  $('#waypoint small').textContent=Math.round(distance)+' m';
- if(distance<5){
+ if(distance<5&&secret<0){
   const name=$('#waypoint strong').textContent;
   $('#waypoint').hidden=true;waypoint=null;toast(name)
  }
 }
 $('#waypoint').onclick=()=>{waypoint=null;$('#waypoint').hidden=true};
-function mark(place){
+function mark(place,index=-1){
+ secret=index;
  panel();waypoint=vec(...place[2]);$('#waypoint').hidden=false;
  $('#waypoint strong').textContent=place[0];guide()
 }
 landmarks.forEach(place=>{
  const b=document.createElement('button');b.textContent=place[0];
  b.onclick=()=>mark(place);$('#destinations').appendChild(b)
+});
+const discoveries=new Set(),clues=[];
+const progressKey='seraph.wonders.v1';
+try{
+ for(const i of JSON.parse(localStorage.getItem(progressKey)||'[]')){
+  if(Number.isInteger(i)&&wonders[i])discoveries.add(i)
+ }
+}catch{} // The scene also works when storage is disabled.
+function showClues(){
+ $('#foundCount').textContent=discoveries.size+' / '+wonders.length;
+ clues.forEach((b,i)=>{
+  const found=discoveries.has(i);
+  b.classList.toggle('found',found);
+  b.textContent=found?'✓ '+wonders[i][0]:wonders[i][1]
+ })
+}
+wonders.forEach(([name,hint,xyz],i)=>{
+ const b=document.createElement('button');
+ b.onclick=()=>mark([discoveries.has(i)?name:hint,0,xyz],i);
+ $('#clues').appendChild(b);clues.push(b)
+});
+showClues();
+const showWonders=makeWonders(i=>{
+ const targeted=waypoint&&secret===i;
+ if(targeted)$('#waypoint').click();
+ if(discoveries.has(i)){
+  if(targeted)toast(wonders[i][0]);
+  return
+ }
+ discoveries.add(i);showClues();
+ try{localStorage.setItem(progressKey,JSON.stringify([...discoveries]))}catch{}
+ if(!hidden)toast('♡  '+wonders[i][0]+'  ·  '+$('#foundCount').textContent,3200)
 });
 stops.slice(1).forEach(([,start])=>{
  const m=document.createElement('i');m.style.left=(start/120*100)+'%';rail.appendChild(m)
@@ -163,6 +203,22 @@ function rate(value,notify=true){
  $('#speed').textContent=label;
  if(notify)toast(label,1100)
 }
+function showTime(){
+ const label=phases[daylight.current]+(daylight.mode===-1?' · Auto':'');
+ const output=$('#skyButton span');
+ if(output.textContent!==label)output.textContent=label;
+ for(const b of document.querySelectorAll('#skyPanel button')){
+  b.setAttribute('aria-pressed',String(Number(b.dataset.phase)===daylight.mode))
+ }
+}
+function chooseTime(index){
+ daylight.choose(index);showTime();panel();dirty=true;
+ if(hidden)toast($('#skyButton span').textContent,1100)
+}
+$('#skyButton').onclick=()=>panel('skyPanel');
+for(const b of document.querySelectorAll('#skyPanel button')){
+ b.onclick=()=>chooseTime(Number(b.dataset.phase))
+}
 $('#speed').onclick=()=>rate(speed>=4?.25:speed*2,false);
 $('#motion').checked=!gentle;
 $('#sunbreaks').checked=sunControl.enabled=!gentle;
@@ -191,6 +247,7 @@ $('#eco').onchange=e=>{
 };
 addEventListener('pointerdown',e=>{
  if(!e.target.closest('#settings,#lensButton')&&!$('#settings').hidden)panel()
+ if(!e.target.closest('#flightOptions')&&!$('#skyPanel').hidden)panel()
 });
 $('#map').onclick=()=>panel('places');$('#help').onclick=()=>panel('guide');
 $('#begin').onclick=$('#again').onclick=launch;
@@ -222,18 +279,51 @@ function photo(){
  }
 }
 $('#photo').onclick=$('#capture').onclick=photo;
+const locked=()=>document.pointerLockElement===canvas;
+function unlock(){if(locked())document.exitPointerLock()}
+function lockError(){
+ toast('Mouse lock unavailable. Drag to look around.');
+}
+async function toggleLock(){
+ if(locked()){unlock();return}
+ if(mode!=='free'||loading)return;
+ if(!canvas.requestPointerLock){lockError();return}
+ panel();
+ if(drag&&canvas.hasPointerCapture(drag.id))canvas.releasePointerCapture(drag.id);
+ drag=null;
+ try{await canvas.requestPointerLock()}catch{lockError()}
+}
+$('#lock').onclick=toggleLock;
+document.addEventListener('pointerlockerror',lockError);
+document.addEventListener('pointerlockchange',()=>{
+ if(locked()&&(mode!=='free'||loading)){unlock();return}
+ const on=locked();
+ drag=null;
+ body.classList.toggle('mouse-look',on);
+ $('#lock').setAttribute('aria-pressed',String(on));
+ $('#lock kbd').textContent=on?'Esc':'C';
+ $('#lock span').textContent=on?'Release mouse':'Lock mouse';
+ dirty=true
+});
+function look(dx,dy,sensitivity){
+ yaw-=dx*sensitivity;pitch=clamp(pitch-dy*sensitivity,-1.55,1.55);
+ dirty=true
+}
+document.addEventListener('mousemove',e=>{
+ if(mode==='free'&&locked()&&!paused)look(e.movementX,e.movementY,.00225)
+});
 canvas.onpointerdown=e=>{
- if(mode!=='free'||drag)return;
+ if(mode!=='free'||drag||locked())return;
  if(hidden&&e.pointerType==='touch')clean(false);
  panel();drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)
 };
 canvas.onpointermove=e=>{
- if(!drag||drag.id!==e.pointerId)return;
+ if(locked()||!drag||drag.id!==e.pointerId)return;
  const rate=(e.pointerType==='touch'?1.91:1.55)/Math.max(330,innerHeight);
- yaw-=(e.clientX-drag.x)*rate;pitch=clamp(pitch-(e.clientY-drag.y)*rate,-1.55,1.55);
- drag.x=e.clientX;drag.y=e.clientY;dirty=true
+ look(e.clientX-drag.x,e.clientY-drag.y,rate);
+ drag.x=e.clientX;drag.y=e.clientY
 };
-canvas.onlostpointercapture=()=>drag=null;
+canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
 canvas.onwheel=e=>{if(mode==='free')rate(speed*Math.exp(-e.deltaY*.0017))};
 function joystick(e){
  if(e.pointerId!==stick.id)return;
@@ -251,32 +341,37 @@ for(let [id,key] of [['#up','KeyE'],['#down','KeyQ']]){
  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);keys.add(key)};
  el.onlostpointercapture=()=>keys.delete(key)
 }
+const movement=new Set(['KeyW','KeyS','KeyA','KeyD','KeyE','KeyQ','Space','ControlLeft','ControlRight','ShiftLeft','ShiftRight','ArrowLeft','ArrowRight','ArrowUp','ArrowDown']);
 addEventListener('keydown',e=>{
- if(e.ctrlKey||e.altKey||e.metaKey)return;
+ if(e.altKey||e.metaKey)return;
  const k=e.code;
  if(e.target.matches('#settings input,#settings select')&&k!=='Escape'&&k!=='KeyL'&&!$('#settings').hidden)return;
+ if(mode==='free'&&movement.has(k)){
+  e.preventDefault();keys.add(k);return
+ }
+ if(e.ctrlKey)return;
  if(k==='KeyL'&&!e.repeat){hidden&&clean(false);panel('settings')}
  if(k==='Enter'&&mode==='home'&&e.target===body&&!$('#begin').disabled)launch();
  if(k==='Space'||k.startsWith('Arrow'))e.preventDefault();
- if(mode==='free')keys.add(k);
  if(e.repeat)return;
  if(k==='KeyP')photo();
  if(k==='KeyF')$('#full').click();
  if(k==='KeyM')$('#sound').click();
- if(k==='Escape'){clean(false);panel()}
+ if(k==='Escape'){unlock();clean(false)}
  if(k==='KeyH'&&mode!=='home')clean(!hidden)
  if(mode==='tour'){
   if(k==='Space')pause(!paused);
   if(k==='ArrowLeft'||k==='ArrowRight')seekTo(pos+(k==='ArrowLeft'?-1:1))
  }
  if(mode==='free'){
-
+  if(k==='KeyC')toggleLock();
+  if(k==='KeyT')chooseTime(daylight.mode===3?-1:daylight.mode+1);
   if(k==='KeyR')launch();
   if(k==='KeyG'){clean(false);panel('places')}
  }
 });
 addEventListener('keyup',e=>keys.delete(e.code));
-addEventListener('blur',resetMotion);
+addEventListener('blur',()=>{unlock();resetMotion()});
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){
   if(mode!=='home')pause(true)
@@ -289,7 +384,7 @@ function fly(dt){
  bank*=Math.exp(-5*dt);
  camera.rotation.set(pitch,yaw,bank,'YXZ');
  const fore=key('KeyW')-key('KeyS')-stick.y,side=key('KeyD')-key('KeyA')+stick.x;
- const rise=Math.max(key('KeyE'),key('Space'))-key('KeyQ');
+ const rise=Math.max(key('KeyE'),key('Space'))-Math.max(key('KeyQ'),key('ControlLeft'),key('ControlRight'));
  intent.set(side,0,-fore).applyQuaternion(camera.quaternion);
  intent.y+=rise;
  intent.clampLength(0,1).multiplyScalar(speed*(keys.has('ShiftLeft')||keys.has('ShiftRight')?84:26));
@@ -335,11 +430,11 @@ function draw(){
  if(motion&&mode==='free')blur+=Math.min(.38,velocity.length()*.003);
  if(!motion){optics.turn.value=0;blur=0}
  if(mode==='free')guide();
- paint(worldClock,beat,flash,blur,mode==='free');dirty=false
+ paint(worldClock,beat,flash,blur,mode==='free'?daylight.weights:null);dirty=false
 }
 function loop(ms){
  requestAnimationFrame(loop);
- const still=mode==='home'||(mode==='free'&&!drag&&!keys.size&&!stick.id&&velocity.lengthSq()<.002);
+ const still=mode==='home'||(mode==='free'&&!drag&&!locked()&&!keys.size&&!stick.id&&velocity.lengthSq()<.002);
  if(document.hidden||(!dirty&&(paused||(mode==='home'&&worldClock>8)||ms-lastDraw<(still?65:eco?32:15.5))))return;
  const dt=clamp((ms-lastTick)*.001,0,.115);
  if(mode==='tour'){
@@ -347,7 +442,12 @@ function loop(ms){
   if(pos>=120)release(true)
  }else if(!paused){
   worldClock+=dt;
-  if(mode==='free')fly(dt)
+  if(mode==='free'){
+   const current=daylight.current;
+   daylight.advance(clamp((ms-lastTick)*.001,0,2));
+   if(daylight.current!==current)showTime();
+   fly(dt)
+  }
  }
  // A throttled idle interval says nothing about the cost of a moving frame.
  const active=!still&&!paused&&!eco&&!quality;
@@ -359,10 +459,11 @@ function loop(ms){
    }
  }
  activeLastFrame=active;lastTick=lastDraw=ms;
+ showWonders(worldClock,mode==='free',paused?0:dt);
  draw()
 }
 canvas.addEventListener('webglcontextlost',e=>{
- e.preventDefault();pause(true);
+ e.preventDefault();unlock();pause(true);
  $('#error').hidden=false;$('#tools').hidden=true;$('#home').hidden=true;
  $('#errorText').textContent='The browser lost the graphics context. Reload to restart at automatic quality.';
 });

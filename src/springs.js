@@ -65,10 +65,12 @@ export function springs(){
     }`,
   fragmentShader:`
     varying float alpha,sparkle;
+    uniform vec4 cycle;
     void main(){
      vec2 q=gl_PointCoord*2.-1.;
      float d=dot(q,q);
      vec3 col=mix(vec3(.48,.86,.98),vec3(1.,.98,.9),sparkle*.86+.36*d);
+     col*=1.-cycle.x*vec3(.54,.42,.18)*(1.-sparkle);
      gl_FragColor=vec4(col,alpha*(.54+.39*sparkle)*(1.-smoothstep(.18,1.,d)));
     }`
  });

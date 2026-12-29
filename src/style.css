@@ -106,6 +106,9 @@ label{font-size:11px;letter-spacing:.24em;display:block;margin:0 0 12px;color:va
 #settings #resolution{font-variant-numeric:tabular-nums;font-size:11px;letter-spacing:0}
 #error{box-sizing:border-box;width:min(460px,90vw);line-height:1.55;z-index:10}
 #error a{color:var(--gold);display:block;margin-top:12px}
+#offline{display:block;color:var(--gold);text-decoration:none;font-size:13px;border-top:1px solid var(--rim);margin-top:16px;padding-top:12px}
+#offline:hover,#offline:focus-visible{text-decoration:underline}
+.no-webgl #vignette{background:linear-gradient(#15183233,#111730a3),var(--cover,none) center/cover}
 #film{position:absolute;bottom:0;right:var(--pad);display:inline-flex;align-items:center;gap:8px;pointer-events:auto;font:14px Manrope,sans-serif;color:#fcebc8;text-decoration:none;padding:9px 14px;border:1px solid var(--rim);border-radius:24px;background:var(--glass)}
 #film svg{width:15px;height:15px}
 #film:hover,#film:focus-visible{color:white;border-color:var(--gold)}
@@ -115,3 +118,38 @@ label{font-size:11px;letter-spacing:.24em;display:block;margin:0 0 12px;color:va
 @media(max-height:520px){
  #film{position:fixed;left:var(--pad);right:auto;top:17px;bottom:auto;margin-top:0;font-size:12px}
 }
+#flightOptions{position:absolute;z-index:5;left:var(--pad);top:calc(max(4.5vh,env(safe-area-inset-top),17px) + 52px);display:grid;justify-items:start;gap:7px;pointer-events:none}
+#flightOptions>button{padding:7px 13px 7px 8px;gap:9px;font-size:12px;line-height:20px;border-radius:22px;border:1px solid var(--rim);background:rgba(13,19,40,.62);backdrop-filter:blur(16px)}
+#flightOptions>button:hover,#flightOptions>button:is([aria-pressed=true],[aria-expanded=true]){color:var(--gold);border-color:#ffdf9acc}
+kbd{font:600 11px Manrope,sans-serif;min-width:21px;padding:2px 4px;color:var(--gold);background:#fff1;border:1px solid #fff4;border-radius:6px}
+#skyButton svg{display:none;width:17px;height:17px;color:var(--gold)}
+#skyPanel{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:5px;pointer-events:auto;inset:auto;transform:none;width:206px;max-height:calc(100dvh - 185px);padding:14px}
+#skyPanel label,#skyPanel button:first-of-type{grid-column:span 2}
+#skyPanel label{margin-bottom:5px}
+#skyPanel button{border:1px solid #fff2;padding:9px 5px;border-radius:9px;font-size:13px}
+#skyPanel button:hover,#skyPanel button[aria-pressed=true]{color:var(--gold);border-color:#ffdf9a99;background:#ffedbb16}
+#skyPanel small{opacity:.8}
+#aim{display:none;pointer-events:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:4px;height:4px;background:#fff9dc;border-radius:50%;box-shadow:0 0 0 1px #0e162bbb,0 0 5px #142135}
+.mouse-look #aim{display:block}
+.mouse-look canvas,.mouse-look canvas:active{cursor:none}
+@media (pointer:coarse){
+ #lock,#skyButton kbd{display:none}
+ #skyButton svg{display:block}
+ #flightOptions #skyButton{padding:8px 13px}
+}
+@media(max-height:520px){
+ #skyPanel{position:absolute;left:calc(100% + 10px);top:0;max-height:calc(100dvh - 91px)}
+}
+@media(max-width:650px){
+ #hint{top:auto;bottom:calc(var(--bottom) + 180px)}
+ #waypoint{top:26vh}
+}
+@media(max-height:480px){#hint{display:none}}
+#wonders{border-top:1px solid var(--rim);margin-top:14px;padding-top:12px}
+#wonders summary{cursor:pointer;color:var(--gold);font-size:14px}
+#foundCount{float:right;font-variant-numeric:tabular-nums}
+#wonders p{font-size:12px;color:#f5f0e2}
+#clues{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+#clues button{padding:9px 5px;border:1px solid #fff3;border-radius:9px;font-size:12px;line-height:1.35}
+#clues button:hover,#clues .found{background:#ffdf9a12;border-color:#ffdf9a66;color:var(--gold)}
+#places:has(details[open]){max-height:calc(100dvh - 152px)}
