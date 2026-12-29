@@ -32,7 +32,7 @@ footer{color:#c5c6d9;font-size:12px}
 </main>
 <script>
 const video=document.querySelector('video'),nav=document.querySelector('nav');
-document.querySelector('a').href=video.src;
+document.querySelector('a[download]').href=video.src;
 const chapters=CHAPTERS;
 for(const [time,label] of chapters){
  const button=document.createElement('button');

@@ -80,7 +80,7 @@ npm run build
 
 ## GitHub Pages
 
-The site uses only static files. `npm run pages` writes the interactive page, audio assets, offline edition and video player to **_site/**. Place a two-minute H.264 MP4 in **_site/film/Seraph.mp4** to serve the film locally. The deployment workflow retrieves that MP4 from the project's GitHub Release. Use GitHub Actions as the Pages source, then push to main or run the workflow manually. The site works under a repository subpath.
+The site uses only static files. `npm run pages` writes the interactive page, audio assets, offline edition and video player to **_site/**. Place a two-minute H.264 MP4 in **_site/film/Seraph.mp4** to serve the film locally. The deployment workflow retrieves that MP4 from the dedicated [film branch](https://github.com/Lzeray/Seraph/tree/film) to keep source checkouts small. Use GitHub Actions as the Pages source, then push to main or run the workflow manually. The site works under a repository subpath.
 
 ## Optional film export
 
