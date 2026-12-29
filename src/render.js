@@ -1,6 +1,6 @@
 import {resolution} from './quality.js';
 import {flowerVertex,flowerFragment} from './petals.js';
-import {front} from './weather.js';
+import {front,driftCloud} from './weather.js';
 import {diffusion,lensState,setLight} from './optical-pass.js';
 import * as T from 'three';
 import {mineral} from './materials.js';
@@ -18,10 +18,13 @@ export const events=[];
 // Zero time weights preserve the hand-lit camera route.
 fx.cycle={value:new T.Vector4(0,0,0,0)};
 fx.sunPath={value:vec()};
+fx.flowerSleep={value:0};
+fx.solarPower={value:1};
 const haze=`
 uniform float clock,beat,day,dusk,grove,ruins,dawn,wind,storm;
 uniform vec4 cycle;
 uniform vec3 sunPath;
+uniform float solarPower;
 float skyWeight(){return dot(cycle,vec4(1.));}
 vec3 palette(vec3 original,vec3 night,vec3 sunrise,vec3 noon,vec3 sunset){
  return original*(1.-skyWeight())+night*cycle.x+sunrise*cycle.y+noon*cycle.z+sunset*cycle.w;
@@ -31,7 +34,7 @@ vec3 horizon(vec3 dir){
  color=mix(color,vec3(.68,.65,.95),dusk);
  color=mix(color,vec3(1.,.844,.63),dawn);
  color=mix(color,vec3(.95,.694,.506),ruins);
- float glow=pow(max(0.,dot(dir,normalize(sunPath))),5.)*(1.-cycle.x);
+ float glow=pow(max(0.,dot(dir,normalize(sunPath))),5.)*solarPower;
  color=mix(color,vec3(.39,.46,.61),storm*.92);
  color=mix(mix(color,vec3(1.,.959,.88),glow*.71),vec3(.95,.94,.76),grove*.94);
  vec3 sky=palette(color,vec3(.155,.185,.366),vec3(1.,.705,.583),vec3(.73,.903,1.),vec3(1.,.45,.242));
@@ -52,6 +55,23 @@ const sky=new T.Mesh(new T.SphereGeometry(710,52,32),new T.ShaderMaterial({
  varying vec3 dir;
  float hash(vec2 p){vec3 a=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
  float band(float f,float edge){return 1.-smoothstep(edge,edge+fwidth(f)*1.3,abs(f));}
+ // A narrow trail on the celestial sphere. The next one crosses a
+ // different patch of sky, independent of which way the pilot looks.
+ float meteor(vec3 d){
+  float u=mod(clock-7.,27.)/1.53;
+  if(u>=1. || d.y<.14)return 0.;
+  float azimuth=floor((clock-7.)/27.)*2.4;
+  vec3 forward=vec3(sin(azimuth),0.,-cos(azimuth));
+  float front=dot(d,forward);
+  if(front<.45)return 0.;
+  vec2 p=vec2(dot(d,vec3(-forward.z,0.,forward.x)),d.y)/front;
+  vec2 sweep=vec2(.94,-.44);
+  vec2 v=p-vec2(-.49,.72)-sweep*u;
+  float tail=clamp(-dot(v,sweep)/dot(sweep,sweep),0.,.26);
+  float r=length(v+tail*sweep);
+  float glow=exp(-r*460.)+.18*exp(-r*98.)+1.32*exp(-length(v)*136.);
+  return glow*(1.-smoothstep(0.,.26,tail))*smoothstep(0.,.16,u)*(1.-smoothstep(.65,1.,u));
+ }
  void main(){
   vec3 d=normalize(dir);float y=clamp(d.y,0.,1.);
   vec3 mid=mix(vec3(.085,.445,.91),vec3(.88,.518,.585),day);
@@ -73,7 +93,7 @@ const sky=new T.Mesh(new T.SphereGeometry(710,52,32),new T.ShaderMaterial({
   c+=vec3(1.,.83,.56)*(.28*exp(-sun*4.)+.62*exp(-sun*13.)+.055/(.055+sun*sun*21.));
   c+=vec3(.9,.95,1.)*rays*exp(-sun*3.)*.28;
   c+=vec3(1.,.94,.76)*(1.-smoothstep(.031,.035,sun)+.26*band(sun-.073,.0004)+.14*band(sun-.217,.00033));
-  c=mix(c,unlit,cycle.x);
+  c=mix(unlit,c,solarPower);
   vec3 moon=normalize(vec3(-.495,.435,-1.));
   float dist=length(d-moon);
   vec3 right=normalize(cross(moon,vec3(0,1,0))),up=cross(right,moon);
@@ -93,11 +113,12 @@ const sky=new T.Mesh(new T.SphereGeometry(710,52,32),new T.ShaderMaterial({
   if(cycle.x>0.){
    float veil=exp(-abs(d.y-.52-.25*sin(3.*d.x+1.9*d.z)) * 14.);
    c+=cycle.x*(vec3(.06,.069,.154)*veil+vec3(.63,.81,1.)*star*exp(-length(q)*6.));
+   c+=cycle.x*vec3(.67,.89,1.)*meteor(d);
   }
   c+=vec3(.9,.93,1.)*star*(.79+.2*sin(clock*1.35+h*314.))*exp(-length(q)*12.);
   if(storm>.001){
    c=mix(c,(vec3(.092,.116,.241)+vec3(.25,.275,.36)*(1.-y))*(1.-.56*cycle.x),storm*.86);
-   c+=vec3(.74,.50,.31)*storm*.11*exp(-sun*4.)*(1.-cycle.x);
+   c+=vec3(.74,.50,.31)*storm*.11*exp(-sun*4.)*solarPower;
   }
   gl_FragColor=vec4(c,1.);
  }`
@@ -107,12 +128,14 @@ const building=new T.ShaderMaterial({
   uniforms:fx,side:T.DoubleSide,
   vertexShader:`
     varying vec3 N,P,C;varying vec2 surfaceUV;
-    uniform float wind,clock;
+    uniform float wind,clock,flowerSleep;
     varying float finish;
     attribute float surface;
     void main(){
      mat4 m=modelMatrix*instanceMatrix;
-     vec4 wp=m*vec4(position,1.);
+     // Surface 4 is a flower's golden center. Tuck it into the bud.
+     float size=surface>3.5?1.-.98*smoothstep(.08,.70,flowerSleep):1.;
+     vec4 wp=m*vec4(position*size,1.);
      if(instanceColor.g>instanceColor.r*1.06 && instanceColor.b<.54){
        float gust=sin(wp.y*.182+clock*2.7+wp.z*.09)+sin(wp.z*.37-clock*1.75);
        wp.x+=gust*wind*.52;
@@ -163,6 +186,7 @@ const building=new T.ShaderMaterial({
         }
       } else {
         color=C*(1.+beat*.14);
+        if(finish>2.5&&finish<3.5)color=mix(vec3(.32,.43,.75)*(.72+.28*skyLight),color,solarPower);
       }
       if(finish<1.5){
         float shaft=smoothstep(.27,.96,.58+.23*sin(P.x*.047+clock*.45)+.29*sin(P.z*.081+P.y*.054-clock*.57));
@@ -246,10 +270,12 @@ const clouds=ASSETS.clouds.map(item=>textures.load(item));
 const softGlow=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:fx,
  vertexShader:`attribute vec3 tone;attribute float size;attribute float sharp;
  varying vec3 color;varying vec2 v;varying float star;
+ uniform float solarPower;
  void main(){
    vec4 center=modelViewMatrix*vec4(position,1.);
    color=tone*smoothstep(0.,4.,-center.z)*(1.-smoothstep(230.,540.,-center.z));
-   star=sharp;v=uv*2.-1.;
+   if(sharp<0.)color*=solarPower;
+   star=sharp<0.?-1.-sharp:sharp;v=uv*2.-1.;
    gl_Position=projectionMatrix*(center+vec4(v*size,0.,0.));
  }`,
  fragmentShader:`varying vec3 color;varying vec2 v;varying float star;uniform float beat;
@@ -260,9 +286,10 @@ const softGlow=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:
   gl_FragColor=vec4(color*value*(1.+beat*.26),1.);
  }`});
 const glows=[];
-export function glow(x,y,z,size,c=0xffdb8a,strength=.75,sharp=1){
+export function glow(x,y,z,size,c=0xffdb8a,strength=.75,sharp=1,solar=false){
  const p=local(x,y,z);
- glows.push({p,size:size*frame.getMaxScaleOnAxis(),color:rgb(c).multiplyScalar(strength),sharp})
+ // Encode sunlight in the sign so the other lights keep shining at night.
+ glows.push({p,size:size*frame.getMaxScaleOnAxis(),color:rgb(c).multiplyScalar(strength),sharp:solar?-1-sharp:sharp})
 }
 export function finishLights(){
  const pts=[],uv=[],cols=[],scales=[],corners=[];
@@ -283,25 +310,29 @@ export function cloud(x,y,z,width,opacity=1,bank=0){
 export function finishClouds(){
  const mat=new T.ShaderMaterial({
   uniforms:{...fx,maps:{value:clouds}},
-  transparent:true,depthWrite:false,
+  transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
   vertexShader:`
    attribute vec4 centerWidth,cloudData;
+   attribute vec3 layer;
    varying vec2 st;
    varying vec3 delta,params;
+   varying vec2 climate;
    void main(){
-    vec4 p=viewMatrix*vec4(centerWidth.xyz,1.);
-    p.xy+=position.xy*vec2(centerWidth.w,cloudData.x);
+    vec2 p=position.xy*vec2(centerWidth.w,cloudData.x);
+    vec3 offset=layer.x<.5?vec3(p.x,p.y,0.):layer.x<1.5?vec3(0.,p.y,p.x):vec3(p.x,0.,p.y);
     delta=centerWidth.xyz-cameraPosition;
+    climate=layer.yz;
     st=vec2(cloudData.y>0.?uv.x:1.-uv.x,uv.y);
     params=vec3(abs(cloudData.y),cloudData.zw);
-    gl_Position=projectionMatrix*p;
+    gl_Position=projectionMatrix*viewMatrix*vec4(centerWidth.xyz+offset,1.);
    }`,
   fragmentShader:haze+`
    varying vec2 st;varying vec3 delta,params;uniform sampler2D maps[5];
+   varying vec2 climate;
    void main(){
     float bank=params.z,alpha=params.y;
     vec2 uv=st;
-    float phase=clock*.41+delta.z*.002;
+    float phase=clock*.21+climate.y;
     uv.y+=.013*sin(8.*uv.x+phase)+.006*cos(22.*uv.x+phase*.57);
     uv.x+=.006*sin(13.*uv.y+clock*.24);
     vec2 dx=dFdx(uv),dy=dFdy(uv);
@@ -316,7 +347,7 @@ export function finishClouds(){
     c=mix(c,c*vec3(.82,.74,.98),dusk*.56);
     c=mix(c,c*vec3(1.09,.92,.78),dawn*.71+ruins);
     c=mix(c,horizon(normalize(delta)),.38*smoothstep(180.,800.,d));
-    float shade=clamp(storm*(.82+.24*bank),0.,1.);
+    float shade=clamp(climate.x*(.82+.24*bank),0.,1.);
     vec3 heavy=mix(vec3(.108,.128,.235),vec3(.587,.658,.79),smoothstep(.38,1.,c.g));
     float high=smoothstep(.37,.84,st.y);
     heavy+=vec3(.45,.34,.235)*high*smoothstep(.81,1.,c.r);
@@ -331,43 +362,48 @@ export function finishClouds(){
  const geometry=new T.InstancedBufferGeometry();
  const plane=new T.PlaneGeometry(1,1);
  geometry.index=plane.index;geometry.attributes={...plane.attributes};
- const data=new T.InstancedInterleavedBuffer(new Float32Array(8*banks.length),8);
+ // Three fixed cross-sections replace screen-facing billboards. Turning
+ // the camera no longer pivots a cloud around its own center.
+ const data=new T.InstancedInterleavedBuffer(new Float32Array(3*11*banks.length),11);
  data.setUsage(T.DynamicDrawUsage);
  geometry.setAttribute('centerWidth',new T.InterleavedBufferAttribute(data,4,0));
  geometry.setAttribute('cloudData',new T.InterleavedBufferAttribute(data,4,4));
+ geometry.setAttribute('layer',new T.InterleavedBufferAttribute(data,3,8));
  const mesh=new T.Mesh(geometry,mat);
  mesh.frustumCulled=false;mesh.renderOrder=-50;scene.add(mesh);
- const visible=[],screen=vec();
+ const visible=[],screen=vec(),offset=vec();
  const depthOrder=(a,b)=>b.depth-a.depth;
  events.push(t=>{
   visible.length=0;
   const [sx,sy]=[camera.projectionMatrix.elements[0],camera.projectionMatrix.elements[5]];
   for(const item of banks){
-   const {x,y,z,center,bank,width,speed}=item;
-   const front=bank*fx.storm.value,phase=x*.015+z*.037;
-   center.x=x+Math.sin((.082+speed*.048)*t+phase)*(15+speed*37+front*13)-Math.sign(x)*front*27;
-   center.y=y+Math.sin(.137*t+phase)*7+front*11;
-   center.z=z+Math.cos(.084*t+phase)*11;
-   if(center.distanceToSquared(camera.position)>=750*750)continue;
+   driftCloud(item,t);
+   const {center,w}=item;
+   item.depth=center.distanceToSquared(camera.position);
+   if(item.depth>=750*750)continue;
    screen.copy(center).applyMatrix4(camera.matrixWorldInverse);
-   item.depth=-screen.z;
-   if(item.depth<=camera.near)continue;
-   const scale=1+.075*Math.sin(.124*t+phase)+front*.27;
-   item.w=width*scale;
-   item.h=width*.567*(scale+.05*Math.sin(t*.21+z));
-   if(Math.abs(screen.x)>item.depth/sx+item.w*.5||Math.abs(screen.y)>item.depth/sy+item.h*.5)continue;
+   const radius=w*.71;
+   if(screen.z>=radius||Math.abs(screen.x)*sx+screen.z>radius*Math.hypot(sx,1)
+      ||Math.abs(screen.y)*sy+screen.z>radius*Math.hypot(sy,1))continue;
    visible.push(item)
   }
   visible.sort(depthOrder);
   let k=0;
   const dst=data.array;
-  for(const {center,w,h,tex,flip,opacity,bank,depth} of visible){
-   dst[k++]=center.x;dst[k++]=center.y;dst[k++]=center.z;dst[k++]=w;
-   // An off-axis bank can still fill the frame as its plane passes the eye.
-   // Fade by projected depth as well as by distance to the cloud centre.
-   dst[k++]=h;dst[k++]=flip*(tex+1);dst[k++]=opacity*smooth(camera.near,21,depth);dst[k++]=bank
+  for(const {center,w,h,tex,flip,opacity,bank,weather,z} of visible){
+   offset.subVectors(camera.position,center);
+   const total=offset.x**4+offset.y**4+offset.z**4+1e-8;
+   for(let axis=0;axis<3;axis++){
+    const distance=Math.abs(axis===0?offset.z:axis===1?offset.x:offset.y);
+    const weight=distance**4/total;
+    const alpha=opacity*weight*smooth(8,Math.min(w*.42,68),distance);
+    if(alpha<.005)continue;
+    dst[k++]=center.x;dst[k++]=center.y;dst[k++]=center.z;dst[k++]=w;
+    dst[k++]=axis===2?w*.84:h;dst[k++]=flip*(tex+1);dst[k++]=alpha;dst[k++]=bank;
+    dst[k++]=axis;dst[k++]=weather;dst[k++]=z*.002;
+   }
   }
-  mesh.visible=k>0;geometry.instanceCount=visible.length;
+  mesh.visible=k>0;geometry.instanceCount=k/data.stride;
   data.clearUpdateRanges();data.addUpdateRange(0,k);data.needsUpdate=true
  })
 }
@@ -418,32 +454,37 @@ const grade=new T.ShaderMaterial({depthTest:false,depthWrite:false,
  }
  void main(){
    vec2 xy=v-.5;
-   // Elliptical area of sharp focus. The airy fringe broadens while banking.
+   // Match both lens kernels to a single feathered field. Keep a sharp
+   // center and let the soft tail begin before the nominal focus radius.
    float radius=length(xy)*2.;
-   float falloff=smoothstep(clarity,1.15,radius);
-   float weight=softness*falloff;
+   vec2 stretch=clamp(.824*vec2(aspect,1./aspect),vec2(1.),vec2(1.48));
+   float field=2.*length(xy*stretch);
+   float falloff=smoothstep(max(.04,clarity-.24),1.48,field);
+   float weight=softness*falloff*falloff;
    vec2 uv=.5+xy*(1.-weight*.046*radius);
    float spread=weight*(.0085+.0045*turn+.003*edge);
    float px=spread*float(textureSize(source,0).y);
-   float lod=log2(max(1.,px*.92));
+   float lod=.5*log2(1.+px*px*.85);
    vec2 delta=vec2(1./aspect,1.)*spread*.46;
    vec3 c=textureLod(source,uv,lod).rgb;
    if(px<1.){
     vec2 h=.44/vec2(textureSize(source,0));
     vec3 ew=textureLod(source,uv+vec2(h.x,0.),0.).rgb+textureLod(source,uv-vec2(h.x,0.),0.).rgb;
     vec3 ns=textureLod(source,uv+vec2(0.,h.y),0.).rgb+textureLod(source,uv-vec2(0.,h.y),0.).rgb;
-    c=mix(c,.25*(ew+ns),.51*(1.-px));
+    c=mix(c,.25*(ew+ns),.51*(1.-smoothstep(.0,1.,px)));
    }
    if(px>.2){
      vec3 ring=(textureLod(source,uv+delta*vec2(.866,.5),lod).rgb
                +textureLod(source,uv+delta*vec2(-.5,.866),lod).rgb
                +textureLod(source,uv+delta*vec2(-.866,-.5),lod).rgb
                +textureLod(source,uv+delta*vec2(.5,-.866),lod).rgb)*.25;
-     c=mix(c,ring,.74);
+     float contribution=smoothstep(.2,1.25,px);
+     c=mix(c,ring,.74*contribution);
      // A restrained dispersion at the far edge of the lens.
-     c.r=mix(c.r,textureLod(source,uv+xy*spread*.82,lod).r,.39);
-     c.b=mix(c.b,textureLod(source,uv-xy*spread*.82,lod).b,.39);
+     c.r=mix(c.r,textureLod(source,uv+xy*spread*.82,lod).r,.39*contribution);
+     c.b=mix(c.b,textureLod(source,uv-xy*spread*.82,lod).b,.39*contribution);
    }
+   c=defocus(c,uv,falloff,softness/.6);
    float blur=edge*(.17+.83*falloff);
    if(blur>.01){
     vec3 speed=vec3(0.);
@@ -454,7 +495,7 @@ const grade=new T.ShaderMaterial({depthTest:false,depthWrite:false,
     c=mix(c,speed*.2,.85*smoothstep(.0,.56,blur));
    }
    vec3 bloom=.23*light(uv,2.)+.31*light(uv,3.54)+.35*light(uv,5.)+.27*light(uv,6.6);
-   c+=bloom*vec3(1.,.88,.62)*(.46+beat*.17);
+   c+=bloom*vec3(1.,.88,.62)*(.46+beat*.17)*(1.-.91*weight);
    c=(c-.55)*1.091+.545;
    float luma=dot(c,vec3(.2126,.7152,.0722));
    c=mix(c,vec3(luma),.09+.18*ruins+.075*grove);
@@ -486,7 +527,7 @@ export function resize(scale=1,snapshot=false,target=0){
  buffer.setSize(canvas.width,canvas.height);
  camera.aspect=w/h;camera.updateProjectionMatrix();grade.uniforms.aspect.value=w/h;
 }
-export function paint(t,beat=0,flash=0,edge=0,cycle=null){
+export function paint(t,beat=0,flash=0,edge=0,daylight=null,exploring=false){
  fx.clock.value=t;fx.beat.value=beat;fx.storm.value=front(camera.position.z,t);
  fx.grove.value=smooth(-334,-429,camera.position.z)*(1.-smooth(-562,-663,camera.position.z))*smooth(6,87,camera.position.x);
  fx.ruins.value=smooth(39,-59,camera.position.z)*(1.-smooth(-201,-310,camera.position.z));
@@ -494,17 +535,19 @@ export function paint(t,beat=0,flash=0,edge=0,cycle=null){
  fx.day.value=smooth(-490,-1100,camera.position.z);
  fx.dusk.value=smooth(5,-260,camera.position.z)*(1.-smooth(-285,-525,camera.position.z));
  const w=fx.cycle.value;
- if(cycle)w.fromArray(cycle);else w.set(0,0,0,0);
+ if(daylight)w.fromArray(daylight.weights);else w.set(0,0,0,0);
+ fx.flowerSleep.value=daylight?.sleep??0;
  const original=1-w.x-w.y-w.z-w.w;
  const sun=fx.sunPath.value.set(
   (.39+.45*fx.day.value)*original+.63*w.x-.54*w.y+.32*w.z+.72*w.w,
   (.335+.13*fx.day.value)*original-.72*w.x+.125*w.y+.75*w.z+.155*w.w,-1
  );
+ const power=fx.solarPower.value=smooth(-.035,.13,sun.y)*(1-w.x);
  sky.position.copy(camera.position);
- grade.uniforms.flash.value=flash;grade.uniforms.edge.value=edge;
+ grade.uniforms.flash.value=flash*power;grade.uniforms.edge.value=edge;
  camera.updateMatrixWorld();
  for(const fn of events)fn(t);
- setLight(camera,t,optics.softness.value,!!cycle,fx.storm.value,sun,w.x);
+ setLight(camera,t,optics.softness.value,exploring,fx.storm.value,sun,power);
  filter(camera,detail,Math.max(fx.ruins.value,fx.grove.value));
  gl.setRenderTarget(buffer);gl.render(scene,camera);
  gl.setRenderTarget(null);gl.render(post,postCam)

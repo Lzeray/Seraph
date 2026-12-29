@@ -34,7 +34,7 @@ export function flower(x,y,z,r){
    put(sprig(),moss,1.3*cos(a),-.17,1.3*sin(a),1.2,.15,.41,0,-.14,-a-.1)
   }
   bloom(0,.03,0,1.12,tint);
-  gem(0,.26,0,.26,.31,0xffdb76,2);
+  gem(0,.26,0,.26,.31,0xffdb76,4);
  },r,range(-.6,.6),range(.23,.94))
 }
 export function vine(x,y,z,len){

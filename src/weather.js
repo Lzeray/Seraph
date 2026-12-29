@@ -19,6 +19,20 @@ export function front(z,time){
    +.95*swell(578,648,748,863,-z-drift)
    +.33*swell(178,109,91,28,z+drift))
 }
+// Every bank samples the wind and the storm at its own coordinates. Nearby
+// clouds share one prevailing drift, with smaller, individual updrafts.
+export function driftCloud(item,t){
+ const {x,y,z,center,bank,width,speed}=item;
+ const phase=x*.015+z*.037;
+ const weather=front(z,t);
+ const swell=bank*weather;
+ center.x=x+(20+speed*10)*Math.sin(.022*t)+2.5*Math.sin(.049*t);
+ center.y=y+Math.sin(.085*t+phase)*1.8+swell*4;
+ center.z=z+6*Math.sin(.024*t);
+ item.w=width*(1+.035*Math.sin(.089*t+phase)+swell*.18);
+ item.h=item.w*.567*(1+.032*Math.sin(t*.12+z));
+ item.weather=weather;
+}
 // Short sun breaks, separated by the garden. An expanding veil moves out
 // from the light source before exposure settles. The flare control scales it.
 export function sunbreak(t){

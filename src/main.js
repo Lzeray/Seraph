@@ -10,6 +10,7 @@ import * as sound from './sound.js';
 import {gusts,localWind} from './wind.js';
 import {createDaylight,phases} from './daylight.js';
 import {makeWonders,wonders} from './wonders.js';
+import {makeWildlife} from './wildlife.js';
 
 const $=q=>document.querySelector(q);
 const body=document.body,seek=$('#seek'),caption=$('#caption'),rail=$('#rail');
@@ -19,10 +20,13 @@ let yaw=0,pitch=0,bank=0,drag=null,speed=1;
 let scale=1,load=0,samples=0,activeLastFrame=false;
 let messageTimer,hintTimer;
 const keys=new Set(),velocity=vec(),intent=vec(),angles=new T.Euler(0,0,0,'YXZ');
+const travel=['KeyW','KeyS','KeyA','KeyD','KeyE','KeyQ','Space','ControlLeft','ControlRight'];
+const movement=new Set([...travel,'ShiftLeft','ShiftRight','ArrowLeft','ArrowRight','ArrowUp','ArrowDown']);
 const stick={x:0,y:0,id:null},joy=$('#joystick');
 let eco=false,quality=0;
 const before=new T.Quaternion();
 const daylight=createDaylight();
+let replay=false;
 const gentle=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const acts=['I','II','III'];
 const toast=(text,duration=2100)=>{
@@ -53,6 +57,7 @@ function icon(id,symbol,title){
  b.setAttribute('aria-label',title);b.title=title
 }
 function resetMotion(){
+ lastMouse=null;
  keys.clear();drag=null;velocity.setScalar(0);stick.x=stick.y=0;stick.id=null;
  joy.firstElementChild.style.transform=''
 }
@@ -71,6 +76,8 @@ function pause(on){
 }
 async function launch(){
  if(loading)return;
+ replay=mode==='free';
+ if(replay)daylight.hold();
  unlock();
  loading=true;
  $('#begin span').textContent='Taking flight…';$('#begin').disabled=true;
@@ -90,7 +97,7 @@ function release(auto=false){
  worldClock=pos;
  view(cue(pos),camera);
  ui('free');setCamera();
- daylight.reset(pos<29?1:pos<89?2:3);
+ if(!replay)daylight.reset(pos<29?1:pos<89?2:3);
  showTime();
 
  $('#hint').classList.add('show');
@@ -298,7 +305,7 @@ document.addEventListener('pointerlockerror',lockError);
 document.addEventListener('pointerlockchange',()=>{
  if(locked()&&(mode!=='free'||loading)){unlock();return}
  const on=locked();
- drag=null;
+ drag=null;lastMouse=null;
  body.classList.toggle('mouse-look',on);
  $('#lock').setAttribute('aria-pressed',String(on));
  $('#lock kbd').textContent=on?'Esc':'C';
@@ -309,9 +316,19 @@ function look(dx,dy,sensitivity){
  yaw-=dx*sensitivity;pitch=clamp(pitch-dy*sensitivity,-1.55,1.55);
  dirty=true
 }
+// Listen above the HUD so moving across an overlay cannot interrupt a turn.
+// A captured drag is already handled by pointermove, never apply both deltas.
+let lastMouse=null;
 document.addEventListener('mousemove',e=>{
- if(mode==='free'&&locked()&&!paused)look(e.movementX,e.movementY,.00225)
-});
+ const previous=lastMouse;
+ lastMouse={x:e.clientX,y:e.clientY};
+ if(mode!=='free'||paused||loading)return;
+ if(locked()){look(e.movementX,e.movementY,.00225);return}
+ if(drag||e.buttons||!travel.some(code=>keys.has(code))||e.sourceCapabilities?.firesTouchEvents)return;
+ if(e.movementX||e.movementY)look(e.movementX,e.movementY,.00225);
+ else if(previous)look(e.clientX-previous.x,e.clientY-previous.y,.00225)
+},true);
+document.addEventListener('mouseleave',()=>lastMouse=null);
 canvas.onpointerdown=e=>{
  if(mode!=='free'||drag||locked())return;
  if(hidden&&e.pointerType==='touch')clean(false);
@@ -341,7 +358,6 @@ for(let [id,key] of [['#up','KeyE'],['#down','KeyQ']]){
  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);keys.add(key)};
  el.onlostpointercapture=()=>keys.delete(key)
 }
-const movement=new Set(['KeyW','KeyS','KeyA','KeyD','KeyE','KeyQ','Space','ControlLeft','ControlRight','ShiftLeft','ShiftRight','ArrowLeft','ArrowRight','ArrowUp','ArrowDown']);
 addEventListener('keydown',e=>{
  if(e.altKey||e.metaKey)return;
  const k=e.code;
@@ -402,7 +418,7 @@ function lens(){
  const deg=(mode==='free'?freeAngle:mode==='home'?54:tourAngle)+portrait*22;
  if(camera.fov!==deg){camera.fov=deg;camera.updateProjectionMatrix()}
 }
-function draw(){
+function draw(dt=0){
  let beat=0,flash=0,blur=0;
  if(mode==='tour'){
   view(cue(pos),camera);captions();worldClock=pos;
@@ -430,7 +446,10 @@ function draw(){
  if(motion&&mode==='free')blur+=Math.min(.38,velocity.length()*.003);
  if(!motion){optics.turn.value=0;blur=0}
  if(mode==='free')guide();
- paint(worldClock,beat,flash,blur,mode==='free'?daylight.weights:null);dirty=false
+ const exploring=mode==='free';
+ wildlife(worldClock,exploring,dt,daylight.weights);
+ paint(worldClock,beat,flash,blur,exploring||replay?daylight:null,exploring);
+ dirty=false
 }
 function loop(ms){
  requestAnimationFrame(loop);
@@ -444,7 +463,7 @@ function loop(ms){
   worldClock+=dt;
   if(mode==='free'){
    const current=daylight.current;
-   daylight.advance(clamp((ms-lastTick)*.001,0,2));
+   if(!loading)daylight.advance(clamp((ms-lastTick)*.001,0,2));
    if(daylight.current!==current)showTime();
    fly(dt)
   }
@@ -460,7 +479,7 @@ function loop(ms){
  }
  activeLastFrame=active;lastTick=lastDraw=ms;
  showWonders(worldClock,mode==='free',paused?0:dt);
- draw()
+ draw(paused?0:dt)
 }
 canvas.addEventListener('webglcontextlost',e=>{
  e.preventDefault();unlock();pause(true);
@@ -472,6 +491,7 @@ canvas.addEventListener('webglcontextrestored',()=>{
  $('#quality').value='0';quality=0;scale=eco?.68:1;measure()
 });
 generate();gusts();springs();swifts();measure();
+const wildlife=makeWildlife();
 addEventListener('resize',()=>{
  load=samples=0;
  if(!eco)scale=1;

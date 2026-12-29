@@ -1,11 +1,13 @@
 import * as T from 'three';
-import {vec,PI,TAU,rand,range,shape,put,transform,flush,glow} from './render.js';
-import {box,col,gem,link,ring,circle,radial,wings,waterfall,ivory,gold,white,fire} from './architecture.js';
+import {vec,PI,TAU,rand,range,shape,put,transform,flush,glow,local} from './render.js';
+import {box,col,gem,link,ring,circle,radial,wings,waterfall,ivory,gold,white,fire,lampPositions} from './architecture.js';
 import {flower,tree,vine} from './grove.js';
 const {cos,sin}=Math;
+export const perches=[];
 const bone=0xffe6b9,sand=0xdfb287,cedar=0x9a5932,wood=0xc88948,iron=0x482d34,slate=0x654453;
 const facet=()=>shape('figurine',()=>new T.IcosahedronGeometry(1,1));
 function lantern(x,y,z,s=1){
+ lampPositions.push(local(x,y,z));
  transform(x,y,z,0,()=>{
   col(0,0,0,.68,2.1,0xffd06a,2,1.3,6);
   col(0,1.16,0,1.05,.86,iron,0,.28,6);
@@ -122,6 +124,11 @@ export function ruinArch(width,idx){
   }
   if(idx!==7||s>0){
     lintel(x,18,4,9);
+    if((idx===2&&s<0)||(idx===6&&s>0)||(idx===10&&s<0)){
+     const perch=local(x-2.42*s,18.436,4);
+     const inward=local(x-3.42*s,18.436,4.7).sub(perch);
+     perches.push([perch,Math.atan2(inward.x,inward.z)])
+    }
     link(vec(x-s*3,17.91,4),vec(x,14,3),.48,cedar);
     link(vec(x-s*3,18,4),vec(x-s*3,14,4),.15,iron);
     lantern(x-s*3,12.95,4,1.19);

@@ -1,5 +1,6 @@
 export const flowerVertex=`
-  uniform float clock,wind;
+  uniform float clock,wind,flowerSleep;
+  uniform vec4 cycle;
   attribute float surface;
   varying vec3 tint;
   varying vec2 petal;
@@ -7,8 +8,9 @@ export const flowerVertex=`
   void main(){
     vec3 anchor=instanceMatrix[3].xyz;
     float phase=clock+1.+surface;
-    float cycle=sin(.59*clock+surface*.97);
-    float open=mix(smoothstep(0.,1.5,phase),.25+.75*smoothstep(-1.,.04,cycle),smoothstep(8.,11.,phase));
+    float breath=sin(.59*clock+surface*.97);
+    float open=mix(smoothstep(0.,1.5,phase),.25+.75*smoothstep(-1.,.04,breath),smoothstep(8.,11.,phase));
+    open=mix(open,.965+.035*breath,dot(cycle,vec4(1.)));
     float flex=.054*sin(3.2*clock+anchor.x*.54+anchor.y)*wind;
     float angle=mix(1.38-.26*uv.x,.06+(1.-normal.y)*1.12+flex,open);
     vec3 dir=vec3(normal.x,0.,normal.z);
@@ -17,9 +19,22 @@ export const flowerVertex=`
     p+=dir*(r*cos(angle)+.07);
     p.y+=r*sin(angle);
     p*=.63+.37*open;
+    // Close the two whorls from inside out. The tip curves back to the
+    // axis while the sides overlap around the pistil, even on tilted stems.
+    float seed=fract(sin(dot(anchor.xz,vec2(12.81,31.72)))*301.42);
+    float lag=.14*seed+.11*normal.y;
+    float rest=smoothstep(lag,lag+.74,flowerSleep);
+    float u=uv.x;
+    float curve=sin(3.14159265*u);
+    vec3 side=vec3(-dir.z,0.,dir.x);
+    vec3 bud=dir*(.036+.29*curve+.088*(1.-u))*normal.y;
+    bud+=side*uv.y*(.016+.218*curve)*normal.y;
+    bud.y=(.045+1.12*u+.057*uv.y*uv.y*curve)*normal.y;
+    p=mix(p,bud,rest);
     vec4 wp=instanceMatrix*vec4(p,1.);
-    wp.x+=(sin(wp.y*.182+clock*2.7+wp.z*.09)+sin(wp.z*.37-clock*1.75))*wind*.52;
-    wp.y+=sin(wp.x*.37-clock*2.1)*wind*.31;
+    float sway=wind*smoothstep(.04,1.,u)*(1.-.88*rest);
+    wp.x+=(sin(wp.y*.182+clock*2.7+wp.z*.09)+sin(wp.z*.37-clock*1.75))*sway*.52;
+    wp.y+=sin(wp.x*.37-clock*2.1)*sway*.31;
     petal=uv;tint=instanceColor*(1.+.17*normal.x+.08*normal.z);
     distanceToEye=distance(wp.xyz,cameraPosition);
     gl_Position=projectionMatrix*viewMatrix*wp;

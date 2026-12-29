@@ -9,7 +9,7 @@ function lily(x,y,z,r,i){
  if(i%4){
   const rose=[0xff80bb,0xe89cff,0xffccb9][i%3];
   bloom(x,y+.28,z,r*.51,rose,.25,i);
-  gem(x,y+.36,z,r*.12,r*.22,0xffc15d,2)
+  gem(x,y+.36,z,r*.12,r*.22,0xffc15d,4)
  }
 }
 export function springs(){

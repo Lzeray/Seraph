@@ -176,9 +176,9 @@ function crown(){
      radial(32,i=>{gem(0,72,0,i%2?1.38:2.08,i%2?12:19,ivory,0);gem(0,71,1,1,17,fire)});
      ring(0,0,0,91,1,gold,1)
    },.016);
-   put(shape('sun',()=>new T.SphereGeometry(1,40,32)),0xfffdf1,0,0,0,15,15,15,2);
+   put(shape('sun',()=>new T.SphereGeometry(1,40,32)),0xfffdf1,0,0,0,15,15,15,3);
    for(let j=0;j<4;j++)ring(0,0,0,18+3*j,.31,fire,2);
-   glow(0,0,17,65,0xffaa43,.62,0);glow(0,0,18,35,0xffdd97,.66);
+   glow(0,0,17,65,0xffaa43,.62,0,true);glow(0,0,18,35,0xffdd97,.66,1,true);
    for(let i of [-1,1]){
      needle(i*34,-86,0,57,5,1);
      needle(i*70,-85,8,78,6,1);

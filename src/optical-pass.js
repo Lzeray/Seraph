@@ -7,14 +7,14 @@ export const lensState={
 export const sunControl={enabled:true};
 const ramp=(a,b,t)=>{const u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u)};
 const windows=[[1,9,16,.77],[17,20,24,.64],[38,41,46,.97],[48,52,55,.81],[57,61,67,.6],[81,85,91,1],[91,94,101,.69],[111,116,120,.5]];
-export function setLight(camera,t,strength,exploring,storm,direction,night=0){
+export function setLight(camera,t,strength,exploring,storm,direction,power=1){
  t=cue(t);
  const [x,y,a]=solar(camera,strength,direction);
- lensState.sun.value.set(x,y,a*(1-.83*storm)*(1-night));
- lensState.dazzle.value=(exploring||!sunControl.enabled)?0:sunbreak(t);
+ lensState.sun.value.set(x,y,a*(1-.83*storm)*power);
+ lensState.dazzle.value=(exploring||!sunControl.enabled)?0:sunbreak(t)*power;
  let flare=0;
  for(const [start,peak,end,k] of windows)flare+=k*ramp(start,peak,t)*(1-ramp(peak,end,t));
- lensState.flare.value=exploring?.34+.25*Math.sin(.53*t):flare
+ lensState.flare.value=power*(exploring?.34+.25*Math.sin(.53*t):flare)
 }
 export const diffusion=`
 uniform vec3 sun;
@@ -24,13 +24,9 @@ float aperture(vec2 p,float r,float rim){
  float d=.63*length(a)+.37*max(a.y,.866*a.x+.5*a.y);
  return mix(1.-smoothstep(.31,1.19,d),.76*exp(-144.*(d-.93)*(d-.93))+.17*(1.-smoothstep(.67,1.,d)),rim);
 }
-vec3 glass(vec3 c,vec2 uv,float strength){
- vec2 ratio=vec2(aspect,1.);
- vec2 q=(uv-.5)*ratio;
- vec2 origin=(sun.xy-.5)*ratio;
- vec2 delta=q-origin;
- float r=length(q*vec2(.824,1.))*2./min(1.,aspect);
- float f=smoothstep(clarity,1.56,r);
+// Blend the two radii in scene color, before applying contrast, glow and
+// vignetting. Mixing graded and ungraded pixels produced a bright ring.
+vec3 defocus(vec3 c,vec2 uv,float f,float strength){
  float spread=.044*f*f*strength;
  float sigma=spread*float(textureSize(source,0).y)*min(1.,aspect);
  float nearLod=.5*log2(1.+3.*sigma*sigma);
@@ -43,9 +39,15 @@ vec3 glass(vec3 c,vec2 uv,float strength){
     vec2 p=uv+vec2(cos(a),sin(a))*stepUV;
     haze+=textureLod(source,p,nearLod).rgb*.125;
    }
-   haze*=1.08-.45*dot(uv-.5,uv-.5);
-   c=mix(c,haze,smoothstep(.04,1.5,sigma));
+   c=mix(c,haze,smoothstep(.02,.94,f)*smoothstep(.01,.95,sigma));
  }
+ return c;
+}
+vec3 glass(vec3 c,vec2 uv,float strength){
+ vec2 ratio=vec2(aspect,1.);
+ vec2 q=(uv-.5)*ratio;
+ vec2 origin=(sun.xy-.5)*ratio;
+ vec2 delta=q-origin;
  float pixelHeight=float(textureSize(source,0).y);
  float offset=log2(pixelHeight/720.);
  vec3 soft=textureLod(source,uv,3.+offset).rgb*.33+

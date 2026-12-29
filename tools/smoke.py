@@ -16,6 +16,22 @@ with sync_playwright() as pw:
     page.set_default_timeout(90000)
     js = page.evaluate
     js("""() => {
+        // Inspect the actual camera sent to WebGL without a debug API in the game.
+        const gl=WebGL2RenderingContext.prototype, names=new WeakMap();
+        const location=gl.getUniformLocation, matrix=gl.uniformMatrix4fv, vec4=gl.uniform4f;
+        gl.getUniformLocation=function(program,name){
+            const key=location.call(this,program,name);
+            if(key)names.set(key,name);
+            return key;
+        };
+        gl.uniformMatrix4fv=function(key,transpose,v){
+            if(names.get(key)==='viewMatrix')window.view=Array.from(v);
+            return matrix.apply(this,arguments);
+        };
+        gl.uniform4f=function(key,x,y,z,w){
+            if(names.get(key)==='cycle')window.sky=[x,y,z,w];
+            return vec4.apply(this,arguments);
+        };
         window.buffers=[];
         const original=AudioContext.prototype.decodeAudioData;
         AudioContext.prototype.decodeAudioData=async function(data) {
@@ -63,6 +79,15 @@ with sync_playwright() as pw:
     print("All chapters, rewind, mute, softness and low power checked.", flush=True)
     js("gotoSecond(119);$('pause').click()")
     page.wait_for_function("document.body.dataset.mode==='free'")
+    page.mouse.move(260, 182)
+    page.keyboard.down('w')
+    js("window.startView=view.slice()")
+    page.mouse.move(390, 147, steps=4)
+    page.wait_for_function("""Math.abs(view[2]-startView[2])>.03 &&
+        Math.abs(view[12]-startView[12])+Math.abs(view[14]-startView[14])>.02""")
+    page.keyboard.up('w')
+    assert js("!document.pointerLockElement")
+    print("Forward flight turns with the mouse released and unlocked.", flush=True)
     for phase in ['Night','Dawn','Day','Evening','Auto']:
         page.keyboard.press('t')
         assert phase in js("$('skyButton').innerText")
@@ -91,10 +116,14 @@ with sync_playwright() as pw:
     assert struct.unpack(">II",photo.value.path().read_bytes()[16:24])==(1920,1080)
     assert js("document.querySelector('canvas').width===Math.round(640*.68)")
     page.keyboard.press('h')
+    js("""document.querySelector('[data-phase="0"]').click()""")
     page.keyboard.press('r')
     page.wait_for_function("document.body.dataset.mode==='tour'")
+    js("$('pause').click();gotoSecond(41.55)")
+    page.wait_for_function("window.sky?.[0]===1")
     js("$('skip').click()")
     assert js("document.body.dataset.mode==='free'")
+    assert 'Night' in js("$('skyButton').textContent")
     page.set_viewport_size({"width":390, "height":844})
     assert page.locator("#joystick").is_visible()
     print("Automatic handover, chapel, movement, photo, replay, skip and mobile controls passed.", flush=True)

@@ -5,9 +5,9 @@ export const cycleSeconds=240;
 const ease=x=>x*x*(3-2*x);
 export function createDaylight(){
  const weights=[0,0,0,0],from=[0,0,0,0];
- let phase=0,mode=-1,blend=0,duration=3;
+ let phase=0,mode=-1,blend=0,duration=3,sleep=0;
  function reset(at){
-  phase=at;mode=-1;blend=0;duration=3;
+  phase=at;mode=-1;blend=0;duration=3;sleep=0;
   weights.fill(0);from.fill(0)
  }
  function choose(index){
@@ -25,7 +25,17 @@ export function createDaylight(){
    const to=i===a?1-fraction:i===next?fraction:0;
    weights[i]=from[i]+(to-from[i])*progress
   }
+  // Petals need more time than the sky to settle. Let evening start the
+  // motion, and reverse it in place if the player changes their mind.
+  const target=weights[0]+.22*weights[3];
+  const step=seconds/5.6;
+  sleep+=Math.max(-step,Math.min(step,target-sleep));
   return weights
  }
- return {reset,choose,advance,weights,get mode(){return mode},get current(){return Math.round(phase)%4}}
+ function hold(){
+  // An immediate Night → Replay must not freeze the old daylight mid-fade.
+  // Auto, on the other hand, keeps its exact fractional phase.
+  if(mode>=0)advance(6);
+ }
+ return {reset,choose,advance,hold,weights,get sleep(){return sleep},get mode(){return mode},get current(){return Math.round(phase)%4}}
 }

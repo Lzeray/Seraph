@@ -31,9 +31,11 @@ Look to the left around 0:39 for a small dedication. Choose Vesper Chapel in **P
 
 ## Free flight
 
-Press **C** or select **Lock mouse** on the left. The cursor disappears and a small dot marks the center. Move the mouse to turn while flying with WASD. Press **Esc** or **C** to release. Dragging also works with the keyboard. In embedded browsers that restrict mouse capture, open the [standalone site](https://lzeray.github.io/Seraph/) or use drag.
+Hold **W**, **A**, **S** or **D** and move the mouse to turn. You can leave both mouse buttons up. At rest, drag to look around or use the arrow keys. For continuous turning past the screen edges, press **C** or select **Lock mouse** on the left. The cursor disappears and a small dot marks the center. Press **Esc** or **C** to release.
 
-Open the time control on the left to choose **Night**, **Dawn**, **Day** or **Evening**. **Auto** completes one cycle every four minutes. **T** steps through the four moods and back to Auto, including while the mouse is locked. The sky, sun, stars, fog and light on the buildings change smoothly. Replaying the film restores its own lighting.
+Open the time control on the left to choose **Night**, **Dawn**, **Day** or **Evening**. **Auto** completes one cycle every four minutes. **T** cycles through the options even while the mouse is locked. Press **R** to replay the same camera path and score under the current sky. Auto holds the light for the journey and resumes when you take control. The night flight has no solar flares or white flashes.
+
+Try flying low along the flower beds or hovering by a pool. A few meadows are home to shy rabbits. Give them a little space and watch their ears. Look under the lily pads for koi, then come back at dusk as the petals fold and the fireflies come out. These small details are yours to find in free flight.
 
 There are six little encounters, one near each chapter. Search on your own or open **Places → Little wonders** and pick a clue. Fly close enough to say hello. The creatures respond to your presence and a heart appears. Discoveries stay in this browser when local storage is available.
 
@@ -49,7 +51,7 @@ There are six little encounters, one near each chapter. Search on your own or op
 | Journey | Seek | Drag the timeline or use ← / → for one second |
 | Journey | Take control here | Free flight |
 | Free flight | Lock or release the mouse | C to toggle, Esc to release |
-| Free flight | Look around | Move the locked mouse, drag or use arrow keys |
+| Free flight | Look around | Move the mouse while flying, lock it, drag or use arrow keys |
 | Free flight | Fly and strafe | W A S D |
 | Free flight | Rise | Space or E |
 | Free flight | Descend | Ctrl or Q. Use Q when combining with W to avoid browser shortcuts. |
@@ -58,7 +60,7 @@ There are six little encounters, one near each chapter. Search on your own or op
 | Free flight | Change speed | Scroll or click the speed control under ? |
 | Free flight | Set a waypoint | G or Places |
 | Both | Save a clean PNG | P or the camera icon on pause or in free flight |
-| Free flight | Replay the journey | R |
+| Free flight | Replay with the current sky | R |
 | Both | Adjust softness, focus radius, sunlight, motion blur or power use | L or the aperture icon |
 | Both | Mute, full screen, hide interface | M, F, H |
 | Both | Close panels and restore interface | Escape |
@@ -78,7 +80,7 @@ Lens softness controls the spread of colors at the edge of vision. Focus radius 
 Use Node.js 20+ and npm. Run `npm ci` and `npm run build` to recreate index.html. The cloud textures are already included. Run `node tools/check.mjs` to validate the camera, weather, sun breaks and spatial audio. The optional smoke test needs Python, Playwright and Chromium. Run `python3 tools/smoke.py` from the project directory.
 
 - **src/world.js**, **src/chapters.js**, **src/flight.js** and **src/pace.js** define the landmarks, chapter timing and camera spline.
-- **src/daylight.js** and **src/wonders.js** implement the free-flight sky cycle and six animated encounters.
+- **src/daylight.js** controls the sky cycle and flower opening. **src/wildlife.js** animates the animals and meadows. **src/wonders.js** handles the six encounters with clues.
 - **src/architecture.js**, **src/shrines.js**, **src/grove.js**, **src/blossom.js**, **src/petals.js**, **src/springs.js** and **src/swifts.js** build the scenery from procedural 3D geometry.
 - **src/weather.js**, **src/optical-pass.js**, **src/solar.js**, **src/render.js**, **src/visibility.js**, **src/materials.js** and **src/wind.js** implement shading, visibility, lens effects, motion and wind.
 - **src/sound.js** and **src/ambience.js** handle Web Audio playback, fades, loops and seeking.

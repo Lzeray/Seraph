@@ -1,0 +1,377 @@
+import * as T from 'three';
+import {scene,camera,fx,vec,TAU,clamp,smooth} from './render.js';
+import {perches} from './shrines.js';
+import {lampPositions} from './architecture.js';
+
+const {sin,cos,PI}=Math;
+const ivory=0xfff0d0,cream=0xffdb9c,ink=0x251a32,rose=0xff9990,ochre=0xffb636;
+// Level patches beside the path. Only three of the islands have a rabbit.
+// [center X, ground Y, center Z, radius, optional coat color]
+const clearings=[
+ [-18.5,10.6,167,3.35,0xffedcd],[13,8,185,3.7],[16,10.6,167,3.8],[-13,18.4,109,3.4],
+ [143,80.1,-401,5.25,0xc89069],[104,83.1,-445,4],[151,85.1,-456,4.1],
+ [63,91.1,-503,3],[172,85.1,-449,5],[80,97.1,-526,4],
+ [145,102.1,-550,3.4],[58,104.1,-537,3.6],[139.8,102.1,-615.6,3.65,0xe6d7cd],
+ [69,92.1,-665,4]
+];
+const shoals=[[118,79,-413],[123,92,-482],[119,92,-513],[101,103,-565]];
+const material=new T.ShaderMaterial({
+ uniforms:fx,
+ vertexShader:`
+ uniform vec4 cycle;
+ uniform float wind,clock,flowerSleep;
+ attribute vec3 blossom;
+ varying vec3 tint;
+ void main(){
+  vec4 p=instanceMatrix*vec4(position,1.);
+  mat3 m=mat3(instanceMatrix);
+  vec3 n=normalize(m*(normal/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]))));
+  // Only the meadow petals carry the position of a flower center.
+  if(blossom.y>0. && flowerSleep>0.){
+   float delay=.19*fract(blossom.x*17.+blossom.z*.33);
+   float shut=smoothstep(delay,delay+.78,flowerSleep);
+   vec2 axis=normalize(m[2].xz);
+   float reach=dot(p.xz-blossom.xz,axis);
+   float height=p.y-blossom.y;
+   p.xz+=axis*(.034-.91*reach-.44*height)*shut;
+   p.y+=shut*(reach-.85*height);
+   n=normalize(mix(n,vec3(axis.x,.17,axis.y),shut));
+  }
+  if(instanceColor.g>instanceColor.r*1.12 && instanceColor.b<.48){
+   float gust=sin(2.4*clock+p.x*.72+p.z*.31);
+   p.x+=.035*wind*gust*(position.y+1.);
+  }
+  float lit=max(dot(n,normalize(vec3(-.44,1.,.51))),0.);
+  float rim=pow(1.-abs(dot(n,normalize(cameraPosition-p.xyz))),3.);
+  vec3 key=vec3(.69,.65,.66)+vec3(.44,.45,.39)*lit;
+  key*=vec3(1.)-cycle.w*vec3(.02,.204,.221)-cycle.x*vec3(.55,.45,.22);
+  tint=instanceColor*key+rim*mix(vec3(.18,.16,.1),vec3(.076,.124,.23),cycle.x);
+  gl_Position=projectionMatrix*viewMatrix*p;
+ }`,
+ fragmentShader:`varying vec3 tint;void main(){gl_FragColor=vec4(tint,1.);}`
+});
+material.defaultAttributeValues.blossom=[0,0,0];
+
+// All the moving body parts in sight share one draw call. Reuse transforms
+// to animate paws, ears, wings and tails relative to the body.
+const pose=new T.Object3D(),color=new T.Color();
+const stack=Array.from({length:6},()=>new T.Matrix4());
+let depth=0;
+function transform(x,y,z,w,h,d,yaw,roll,pitch){
+ pose.position.set(x,y,z);pose.scale.set(w,h,d);
+ pose.rotation.set(pitch,yaw,roll,'YXZ');pose.updateMatrix();
+ return stack[depth+1].multiplyMatrices(stack[depth],pose.matrix)
+}
+function joint(x,y,z,yaw=0,roll=0,pitch=0,size=1){
+ transform(x,y,z,size,size,size,yaw,roll,pitch);depth++
+}
+function end(){depth--}
+function batch(geometry,capacity){
+ const mesh=new T.InstancedMesh(geometry,material,capacity);
+ mesh.count=0;mesh.visible=false;
+ scene.add(mesh);
+ function add(c,x,y,z,w,h=w,d=w,roll=0,pitch=0,yaw=0){
+  const n=mesh.count++;
+  mesh.setMatrixAt(n,transform(x,y,z,w,h,d,yaw,roll,pitch));
+  mesh.setColorAt(n,color.setHex(c,T.LinearSRGBColorSpace))
+ }
+ return {mesh,add}
+}
+function grassland(x,y,z,r,seed){
+ // Use an independent seed so adding a mushroom never changes the flight.
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const {mesh,add}=batch(new T.SphereGeometry(1,7,5),700);
+ const blossom=new T.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count*3),3);
+ mesh.geometry.setAttribute('blossom',blossom);
+ joint(x,y,z);
+ for(let i=0;i<78;i++){
+  const a=i*2.4,b=r*Math.sqrt(.12+.88*random());
+  const h=.10+.19*random();
+  joint(sin(a)*b,0,cos(a)*b,a);
+  for(let j=-1;j<=1;j++){
+   const size=h*(.68+random()*.42);
+   add([0xa3ca4b,0x679d41,0xb0cb5a][j+1],j*.096,size*.78,0,.039,size,.028,-j*.52)
+  }
+  if(i%5===0){
+   const c=[ivory,0xf8a1b5,0xffdd61,0xafabff][i%4];
+   add(0x619137,0,.21,0,.018,.23,.018);
+   for(let j=0;j<5;j++){
+    const t=j*TAU/5;
+    add(c,.084*sin(t),.44+.034*cos(t),.08*cos(t),.058,.033,.099,0,-.17,t)
+    const center=stack[depth].elements;
+    blossom.setXYZ(mesh.count-1,center[12],center[13]+.44,center[14])
+   }
+   add(ochre,0,.475,0,.058,.048,.058)
+  }else if(i%7===0){
+   for(let j=0;j<3;j++)add([0xbeb39b,0xe9d2a3,0x737576][j],.17*j,.016,0,.12,.064,.085,j*.14)
+  }
+  end()
+ }
+ for(let i=0;i<4;i++){
+  const a=seed*.015+i*2.4;
+  joint(sin(a)*r*.77,0,cos(a)*r*.77,a);
+  for(let j=0;j<3;j++){
+   joint(j*.4,0,j===1?.26:0,0,0,0,.57+.55*random());
+   add(ivory,0,.185,0,.094,.207,.094);
+   add(cream,0,.344,0,.266,.075,.266);
+   add(i%2?0xf56a49:0xffae38,0,.399,0,.286,.203,.286);
+   for(let k=0;k<6;k++)add(ivory,.178*cos(k),.548,.178*sin(k),.047,.031,.047);
+   add(ivory,0,.586,0,.06,.029,.06);
+   end()
+  }
+  end()
+ }
+ end();
+ mesh.computeBoundingSphere();
+ return mesh
+}
+function makeRabbit(x,y,z,r,fur,index){
+ const home=vec(x,y,z),start=home.clone(),goal=home.clone(),spot=home.clone();
+ const away=vec();
+ const accent=fur===0xc89069?0x9d694e:0xe9bf9f;
+ let angle=index*.5,elapsed=0,duration=0,rest=3+index*.21,turn=0;
+ return (ball,t,dt,night)=>{
+  const distance=spot.distanceTo(camera.position);
+  if(distance>56)return;
+  const alert=1-smooth(5,12,distance);
+  const sleeping=smooth(.52,.98,night)*(1-alert);
+  if(elapsed>=duration){
+   rest-=dt;
+   const startled=distance<4.7&&rest<2.1;
+   if(startled||(rest<=0&&sleeping<.2)){
+    start.copy(spot);
+    if(startled){
+     away.subVectors(spot,camera.position);away.y=0;
+     goal.copy(spot).addScaledVector(away.normalize(),3.4)
+    }else{
+     turn+=2.399;
+     goal.copy(home);goal.x+=cos(turn)*r*.46;goal.z+=sin(turn)*r*.36
+    }
+    away.subVectors(goal,home).clampLength(0,r*.68);
+    goal.copy(home).add(away);
+    // At the edge of the patch turn along the bank, never into open air.
+    if(goal.distanceTo(spot)<1.2)goal.set(home.x-away.z,y,home.z+away.x);
+    angle=Math.atan2(goal.x-start.x,goal.z-start.z);
+    duration=start.distanceTo(goal)/(startled?5.7:3.3);elapsed=0;
+    rest=3.6+2.1*(1+sin(t*.83+index))
+   }
+  }
+  let hop=0;
+  if(elapsed<duration){
+   elapsed=Math.min(elapsed+dt,duration);
+   const p=elapsed/duration;
+   const hops=Math.max(1,Math.round(start.distanceTo(goal)/1.52));
+   const u=p*hops%1;
+   hop=4*u*(1-u);
+   spot.lerpVectors(start,goal,(Math.floor(p*hops)+smooth(0,1,u))/hops)
+  }
+  const blink=Math.max(sleeping,smooth(.985,1,sin(t*1.77+index)));
+  joint(spot.x,spot.y,spot.z,angle);
+  ball(0x67812f,0,.014,0,.43-hop*.09,.029,.66-hop*.09);
+  joint(0,.52*hop,0,0,0,0,1.14);
+  const breath=.012*sin(t*3);
+  ball(fur,0,.361+breath,0,.356,.339-.048*sleeping,.496+.11*hop);
+  ball(ivory,0,.39,-.489-.084*hop,.154);
+  for(const s of [-1,1]){
+   ball(fur,s*.231,.278,-.216,.201,.255,.241);
+   ball(accent,s*.231,.095,-.106-hop*.38,.126,.092,.236,0,-.25*hop);
+   ball(fur,s*.149,.114,.327+hop*.174,.108,.103,.188,0,.31*hop)
+  }
+  joint(0,.678+.098*alert-.247*sleeping+.016*sin(t*2.2),.363,
+   alert*.48*sin(Math.atan2(camera.position.x-spot.x,camera.position.z-spot.z)-angle),.048*sin(t),.18*sleeping);
+  ball(fur,0,0,0,.339,.32,.315);
+  for(const s of [-1,1]){
+   const tilt=.197+.084*sin(t*2+s)+.23*Math.pow(Math.max(0,sin(t*3.2+s)),16);
+   joint(.135*s,.187,-.035,0,-s*tilt,-.17-.43*hop-sleeping*1.14);
+   ball(fur,0,.271,0,.104,.378,.087);
+   ball(rose,0,.31,.069,.061,.274,.026);
+   end();
+   ball(ink,s*.196,.012,.25,.046,.006+.06*(1-blink),.038);
+   if(blink<.5)ball(ivory,s*.196-.007,.034,.284,.013);
+   ball(ivory,s*.069,-.101,.275,.09,.079,.081)
+  }
+  ball(rose,0,-.064+.008*sin(12*t),.355,.044,.027,.028);
+  end();end();end()
+ }
+}
+
+function owl(ball,point,yaw,t,night){
+ const {x,y,z}=point;
+ if(point.distanceToSquared(camera.position)>55*55)return;
+ joint(x,y,z,yaw);
+ for(const s of [-1,1]){
+  for(let toe=-1;toe<=1;toe++)ball(ochre,.17*s+.055*toe,.055,.113,.029,.045,.112);
+  ball(0x844634,s*.34,.464,.018,.158,.346,.212,-s*.098)
+ }
+ ball(0xaa6541,0,.485,0,.395,.464,.34);
+ ball(cream,0,.473,.155,.319,.395,.218);
+ for(let i=0;i<5;i++)ball(0xa37150,(i%3-1)*.142+(i>2?.066:0),i>2?.367:.492,.345,.034,.054,.03);
+ const angle=Math.atan2(camera.position.x-x,camera.position.z-z)-yaw;
+ const gaze=clamp(Math.atan2(sin(angle),cos(angle)),-1.7,1.7);
+ const watch=1-smooth(5,16,point.distanceTo(camera.position));
+ joint(0,.965+.025*sin(2*t),.066,(1-watch)*.54*sin(t*.71)+gaze*watch,.15*sin(t*.93));
+ ball(0x7d4835,0,0,0,.51,.447,.378);
+ const awake=Math.max(watch,night)*(1-smooth(.974,1,sin(1.133*t)));
+ for(const s of [-1,1]){
+  ball(0x814636,s*.321,.318,0,.135,.245,.14,-s*.58);
+  ball(ivory,s*.2,.016,.255,.249,.267,.162);
+  ball(ochre,s*.2,.026,.399,.148,.014+.148*awake,.037);
+  ball(ink,s*.2,.026,.426,.094,.014+.102*awake,.031);
+  if(awake>.52)ball(ivory,s*.2+.026,.066,.452,.031)
+ }
+ ball(ochre,0,-.093,.393,.065,.115,.083,0,-.4);
+ end();end()
+}
+function butterflies(ball,x,y,z,t,i,day){
+ for(let j=0;j<3;j++){
+  const a=i*13.7+j*2.83;
+  const r=t*.68+a;
+  const flap=.8+.69*sin(22*t+a);
+  const c=[0xffbf4a,0x68dbff,0xfb87d6,0xc3a3ff][(j+i)%4];
+  joint(x+cos(r)*3.44,y+1.24+.64*sin(1.7*r)+.26*sin(4*r),z+sin(r)*2.1,PI-r,-.32*cos(r),0,day);
+  ball(ink,0,0,0,.029,.03,.175);
+  for(const s of [-1,1]){
+   joint(0,0,0,0,s*flap);
+   ball(ink,s*.15,0,.094,.177,.019,.157);
+   ball(c,s*.14,.009,.094,.144,.016,.124);
+   ball(c,s*.123,0,-.107,.127,.013,.105);
+   ball(ivory,s*.223,.02,.146,.039,.014,.026);
+   end()
+  }
+  end()
+ }
+}
+function moths(ball,t,dusk){
+ if(dusk<.02)return;
+ for(const lamp of lampPositions){
+  if(lamp.distanceToSquared(camera.position)>32*32)continue;
+  for(let i=0;i<2;i++){
+   const phase=lamp.x+lamp.z*.09+3.1*i;
+   const a=t*(1.9+.38*i)+phase;
+   const r=1.48+.38*sin(a*1.6)+.48*i;
+   const flap=.9+.73*sin(t*31+phase);
+   joint(lamp.x+r*cos(a),lamp.y+.59*sin(a*1.7)+.21*cos(4*a),lamp.z+r*sin(a),
+    -a-PI/2,.27*sin(a),.33*cos(a*1.7),dusk);
+   ball(ochre,0,0,0,.026,.026,.116);
+   for(const side of [-1,1]){
+    joint(0,0,0,0,side*flap);
+    ball(ivory,side*.098,0,.018,.12,.021,.096);
+    ball(cream,side*.077,0,-.074,.095,.013,.067);
+    ball(0x9c5e33,side*.146,.018,.026,.024,.009,.023);
+    end()
+   }
+   end()
+  }
+ }
+}
+function koi(ball,x,y,z,t,i){
+ const a=t*.39+i*1.54,r=2.8+.42*i;
+ const flick=sin(5.5*t+i);
+ const u=sin(a)*r+.381*sin(a*2);
+ const v=cos(a)*r+.224*cos(a*3);
+ const hue=[0xff762e,0xffca38,0xff8551,0xf2f9ed][i];
+ joint(x+u,y-.121+.014*sin(t+i),z+v,
+    Math.atan2(r*cos(a)+.762*cos(2*a),-r*sin(a)-.672*sin(3*a)),0,0,1.02-.071*i);
+ ball(hue,0,0,0,.189,.098,.545);
+ ball(ivory,0,.026,-.074,.167,.077,.139);
+ ball(i%2?0x784940:ivory,.027,.039,.304,.085,.047,.097);
+ for(const s of [-1,1]){
+  ball(ink,s*.112,.055,.322,.032,.016,.034);
+  ball(cream,s*.187,0,.005,.107,.026,.184,0,0,-s*(.65+.19*flick))
+ }
+ joint(0,0,-.351,.39*flick);
+ ball(hue,0,0,-.155,.10,.063,.228);
+ for(const s of [-1,1])ball(hue,.085*s,0,-.38,.074,.035,.192,0,0,-.51*s+.24*flick);
+ end();end()
+}
+
+// Each glint follows a slow looping path among the grasses, with an
+// independent pulse. One additive point sprite draws its core and halo.
+function fireflies(){
+ const seeds=[],points=[];
+ for(const [x,y,z,r] of clearings){
+  for(let j=0;j<17;j++){
+   const a=j*2.4,b=r*(.33+.67*j/17);
+   points.push(x+b*cos(a),y+.24+((j*23)%17)*.184,z+b*sin(a));
+   seeds.push(x*.56+a,.7+.3*cos(j),.45+.53*sin(x+a))
+  }
+ }
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
+ geo.setAttribute('phase',new T.Float32BufferAttribute(seeds,3));
+ const light=new T.ShaderMaterial({
+  transparent:true,blending:T.AdditiveBlending,depthWrite:false,uniforms:fx,
+  vertexShader:`
+   attribute vec3 phase;
+   varying float intensity;
+   uniform float clock;
+   uniform vec4 cycle;
+   void main(){
+    float u=clock*phase.y+phase.x;
+    vec3 p=position+vec3(1.47*cos(u),.246*sin(u*1.33),1.32*sin(u*.83));
+    vec4 eye=viewMatrix*vec4(p,1.);
+    float d=length(eye.xyz);
+    float pulse=pow(.5+.5*sin(u*2.7+phase.z),3.);
+    intensity=(.09+pulse)*(cycle.x+.56*cycle.w)*(1.-smoothstep(27.,67.,d));
+    gl_PointSize=clamp(580.*(.74+.22*phase.z)/max(1.,d),3.,143.);
+    gl_Position=projectionMatrix*eye;
+   }`,
+  fragmentShader:`
+   varying float intensity;
+   void main(){
+    float d=length(gl_PointCoord-.5)*2.;
+    float glow=exp(-d*5.)*.46+exp(-d*d*435.)*1.95;
+    gl_FragColor=vec4(vec3(.94,1.,.392),glow*intensity);
+   }`
+ });
+ const dots=new T.Points(geo,light);
+ dots.visible=false;dots.renderOrder=11;scene.add(dots);
+ return dots
+}
+
+export function makeWildlife(){
+ const tiny=new T.SphereGeometry(1,13,9);
+ const patches=clearings.map(([x,y,z,r,fur],i)=>({
+  ground:grassland(x,y,z,r,127*(i+5)),
+  rabbit:fur?makeRabbit(x,y,z,r,fur,i):null,
+  center:vec(x,y,z)
+ }));
+ const dots=fireflies();
+ const {mesh,add}=batch(tiny,1300);
+ mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+ mesh.frustumCulled=false;
+ let visible=false;
+ return function update(t,free,dt,weights){
+  if(!free&&!visible)return;
+  visible=free;
+  const night=weights[0];
+  const day=1-smooth(.03,.65,night+.41*weights[3]);
+  mesh.count=0;
+  let nearby=false;
+  patches.forEach(({center,ground,rabbit},i)=>{
+   const d=center.distanceToSquared(camera.position);
+   ground.visible=free&&d<68*68;
+   if(!ground.visible)return;
+   nearby=true;
+   if(rabbit)rabbit(add,t,dt,night);
+   if(day>.04&&i%2===0&&d<46*46)butterflies(add,center.x,center.y,center.z,t,i,day)
+  });
+  dots.visible=nearby&&night+.56*weights[3]>.01;
+  if(free){
+   moths(add,t,night+.86*weights[3]);
+   for(const [pos,yaw] of perches)owl(add,pos,yaw,t,night);
+   for(const [x,y,z] of shoals){
+    const p=camera.position;
+    if((x-p.x)**2+(y-p.y)**2+(z-p.z)**2>46**2)continue;
+    for(let i=0;i<4;i++)koi(add,x,y,z,t,i)
+   }
+  }
+  mesh.visible=mesh.count>0;
+  if(mesh.visible){
+   for(const attr of [mesh.instanceMatrix,mesh.instanceColor]){
+    attr.clearUpdateRanges();attr.addUpdateRange(0,mesh.count*attr.itemSize);
+    attr.needsUpdate=true
+   }
+  }
+ }
+}

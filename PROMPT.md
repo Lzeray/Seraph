@@ -14,4 +14,6 @@ Write an original score. Start quietly, build tension with violin and very fast 
 
 In free flight, let me steer with the mouse while moving. Add a key to hide and lock the cursor so I can look around without holding a mouse button. Show the shortcut on the side and let me descend with Ctrl. Let me experience the same place at night, dawn, day and evening. Hide small, kind surprises in the world that anyone can understand when they find them.
 
+Keep the current time of day when I replay the journey. At night, let the flowers slowly close and turn off the solar flashes. Soften the transition into the blur at the edges. Give the clouds a steady drift that follows the wind as I turn and fly. Bring the world to life with little details I can discover up close, like the occasional rabbit hopping through the grass.
+
 Make this playable in a browser with a clean English interface. Check the actual scene in motion, polish it as far as the hardware allows and export a high-quality video that is easy to share.

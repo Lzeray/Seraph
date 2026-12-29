@@ -179,6 +179,7 @@ export function gate(x,y,z,r,wing=true,color=fire){
   }
  })
 }
+export const lampPositions=[];
 export function causeway(z0,z1,y0,y1,w){
  const n=Math.ceil((z0-z1)/2.45),rise=(y1-y0)/n,d=(z0-z1)/n;
  for(let i=0;i<=n;i++){
@@ -196,6 +197,7 @@ export function causeway(z0,z1,y0,y1,w){
      col(x,y+2.2,z,.49,.21,gold,1);
      gem(x,y+2.96,z,.28,.66,white);
      glow(x,y+3,z,3.8,fire,.84);
+     if(i%15===0)lampPositions.push(local(x,y+3,z));
      gem(x,y-2.6,z,.82,4.7,pearl,0);
     }
   }
@@ -204,12 +206,14 @@ export function causeway(z0,z1,y0,y1,w){
 }
 export function pool(y,r){
  addWater(local(0,y,0),r*.96);
- col(0,y-.23,0,r,.38,gold,1,1,48);
+ col(0,y-.49,0,r,.38,gold,1,1,48);
  ring(0,y,0,r*.963,r*.009,white,2,PI/2);
  const disk=new T.Mesh(shape('disc',()=>new T.CircleGeometry(1,72)),new T.ShaderMaterial({
-  uniforms:fx,vertexShader:`varying vec2 v;varying vec3 P;
+  uniforms:{...fx,opacity:{value:1}},vertexShader:`varying vec2 v;varying vec3 P;
   void main(){v=position.xy;P=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`,
   fragmentShader:`varying vec2 v;varying vec3 P;uniform float clock,grove;uniform mat4 modelMatrix;
+  uniform vec4 cycle;
+  uniform float opacity;
   void main(){
    float d=length(v);
    float n=sin(v.x*79.+clock*2.)*sin(v.y*57.+clock)+sin(v.x*45.+v.y*133.-clock*.83);
@@ -228,10 +232,23 @@ export function pool(y,r){
     col*=.89+.12*sin(P.x*.16+P.z*.28+clock*.45)+.06*n;
     col+=vec3(.52,.67,.67)*foam;
    }
-   gl_FragColor=vec4(col,1.);
+   vec3 moonlight=col*vec3(.18,.28,.5)+vec3(.26,.49,.8)*glitter;
+   col=mix(col,moonlight,cycle.x);
+   col=mix(col,col*vec3(1.,.72,.84),cycle.w);
+   gl_FragColor=vec4(col,opacity);
   }`
  }));
  disk.scale.setScalar(r*.96);disk.position.copy(local(0,y,0));disk.rotation.x=-PI/2;scene.add(disk);
+ // A shallow bed and a translucent surface leave room for fish below the pads.
+ if(disk.position.z<-400&&disk.position.z>-600){
+  const surface=disk.clone();
+  disk.position.y-=.25;
+  const {vertexShader,fragmentShader}=disk.material;
+  surface.material=new T.ShaderMaterial({vertexShader,fragmentShader,
+   uniforms:{...fx,opacity:{value:.34}},transparent:true,depthWrite:false});
+  surface.renderOrder=-52;
+  scene.add(surface)
+ }
 }
 export function waterfall(x,y,z,w,h,ang=0){
  addWater(local(x,y,z),w*.45,h);
@@ -239,13 +256,14 @@ export function waterfall(x,y,z,w,h,ang=0){
   vertexShader:`varying vec2 v;varying float depth;
   void main(){v=uv;vec3 p=position;p.z+=.11*pow(uv.y,8.);p.x*=1.+.27*(1.-uv.y);
   vec4 q=modelViewMatrix*vec4(p,1.);depth=-q.z;gl_Position=projectionMatrix*q;}`,
-  fragmentShader:`uniform float clock;varying vec2 v;varying float depth;
+  fragmentShader:`uniform float clock;uniform vec4 cycle;varying vec2 v;varying float depth;
   void main(){
    float x=v.x+.005*sin(21.*v.y+clock*2.)+.002*sin(v.y*42.);
    float n=.5+.24*sin(142.*x)+.18*cos(x*324.)+.12*sin(72.*x+3.);
    float ripple=pow(.5+.5*sin(v.y*52.+clock*11.+n*9.+x*9.),6.);
    float a=smoothstep(.02,.82,v.y+n*.17)*smoothstep(0.,.26,.5-abs(v.x-.5))*(1.-smoothstep(100.,390.,depth));
-   gl_FragColor=vec4(mix(vec3(.19,.799,1.),vec3(.96,1.,1.),n*.85+ripple*.4),a*(.53+n*.47));
+   vec3 water=mix(vec3(.19,.799,1.),vec3(.96,1.,1.),n*.85+ripple*.4);
+   gl_FragColor=vec4(water*(1.-cycle.x*vec3(.61,.53,.26)),a*(.53+n*.47));
   }`
  });
  const mesh=new T.Mesh(shape('fall',()=>new T.PlaneGeometry(1,1,2,26)),mat);

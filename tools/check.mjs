@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {frame} from './positions.mjs';
-import {cue,tempo,filmTime,sunbreak,front} from '../src/weather.js';
+import {cue,tempo,filmTime,sunbreak,front,driftCloud} from '../src/weather.js';
+import {lensState,setLight} from '../src/optical-pass.js';
 import {addWater,addGrove,listen} from '../src/ambience.js';
 import {solar} from '../src/solar.js';
 import {resolution} from '../src/quality.js';
@@ -36,6 +37,28 @@ assert.equal(breaks,2);
 assert.ok(peak>.9);
 assert.ok(low>1&&low<2.5);
 console.log('Continuous path and two sun breaks verified. Closest pond clearance',low.toFixed(2));
+for(const t of [41.55,83.15]){
+ const cam=frame(t);
+ setLight(cam,t,.6,false,0);
+ assert.equal(lensState.dazzle.value,1);
+ assert.ok(lensState.sun.value.z>0 && lensState.flare.value>0);
+ setLight(cam,t,.6,false,0,null,0);
+ assert.equal(lensState.dazzle.value,0);
+ assert.equal(lensState.sun.value.z,0);
+ assert.equal(lensState.flare.value,0);
+}
+for(const z of [-681,-334,119]){
+ const bank={x:50,y:42,z,width:191,bank:1,speed:.4,center:{}};
+ driftCloud(bank,48);
+ const snapshot=structuredClone(bank);
+ driftCloud(bank,48.1);
+ assert.ok(bank.center.x>snapshot.center.x && bank.center.x-snapshot.center.x<.1);
+ assert.ok(bank.center.z>z && bank.h>0 && bank.w>0);
+ driftCloud(bank,48);
+ assert.deepEqual(bank,snapshot);
+ assert.equal(bank.weather,front(z,48))
+}
+console.log('Night disables both sun breaks. Cloud drift and local weather are repeatable.');
 const zero={x:0,y:0,z:0},right={x:1,y:0,z:0};
 addWater({x:-10,y:15,z:0},2,20);
 addGrove({x:7,y:0,z:0},5);
@@ -69,4 +92,22 @@ assert.deepEqual(clock.advance(0),between);
 assert.deepEqual(clock.advance(300),[0,0,1,0]);
 clock.choose(-1);
 assert.deepEqual(clock.advance(cycleSeconds/4),[0,0,0,1]);
-console.log('Full sky cycle, manual hold and uninterrupted time changes verified.');
+const twilight=clock.advance(30).slice();
+clock.hold();
+assert.deepEqual(clock.weights,twilight);
+clock.choose(2);
+clock.advance(8);
+assert.equal(clock.sleep,0);
+clock.choose(0);
+clock.advance(2);
+assert.ok(clock.sleep>0&&clock.sleep<.5);
+clock.advance(5);
+assert.equal(clock.sleep,1);
+clock.choose(1);
+clock.advance(1);
+assert.ok(clock.sleep>0&&clock.sleep<1);
+clock.choose(0);
+clock.hold();
+assert.deepEqual(clock.weights,[1,0,0,0]);
+assert.equal(clock.sleep,1);
+console.log('Sky cycle, replay lighting, gradual flower closing and reopening verified.');
