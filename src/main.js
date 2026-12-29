@@ -10,7 +10,7 @@ import * as sound from './sound.js';
 import {gusts,localWind} from './wind.js';
 import {createDaylight,phases} from './daylight.js';
 import {makeWonders,wonders} from './wonders.js';
-import {makeWildlife,nearestHabitat} from './wildlife.js';
+import {makeWildlife,nearestHabitat,meadowStart} from './wildlife.js';
 
 const $=q=>document.querySelector(q);
 const body=document.body,seek=$('#seek'),caption=$('#caption'),rail=$('#rail');
@@ -327,8 +327,9 @@ $('#meadow').onclick=async()=>{
   daylight.reset(2);daylight.advance(3);customSky=true
  }
  ui('free');showTime();pos=worldClock=0;
- camera.position.set(-23.6,58.8,255.7);
- camera.lookAt(-23.7,57.56,249);
+ const [x,y,z]=meadowStart;
+ camera.position.set(x,y+2.1,z+5.2);
+ camera.lookAt(x,y+.94,z);
  setCamera();sound.start(0,true);
  lastTick=lastDraw=performance.now();
  dirty=true;$('#hint').classList.add('show');

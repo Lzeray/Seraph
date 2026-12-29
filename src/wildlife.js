@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {scene,camera,fx,vec,TAU,clamp,smooth,flush,put,shape} from './render.js';
 import {perches} from './shrines.js';
-import {lampPositions,island,col,link,gem} from './architecture.js';
+import {lampPositions,link,gem} from './architecture.js';
 import {bloom} from './blossom.js';
 import {grass} from './grass.js';
 import {fireflySound} from './sound.js';
@@ -9,16 +9,16 @@ import {at} from './flight.js';
 
 const {sin,cos,PI}=Math;
 const ivory=0xfff0d0,cream=0xffdb9c,ink=0x251a32,rose=0xff9990,ochre=0xffb636;
-// These two islands are visible at the start and end of the camera path.
-const terraces=[[-23.7,56.4,249,6.6,0xffedde],[1.5,235.9,-1097,7.8,0xffdfbe]];
+// These are patches on the original approach and garden islands.
+export const meadowStart=[-18.5,10.6,167];
 // [center X, ground Y, center Z, radius, optional coat color]
 const clearings=[
- [-18.5,10.6,167,3.35,0xffedcd],[13,8,185,3.7],[16,10.6,167,3.8],[-13,18.4,109,3.4],
+ [...meadowStart,3.35,0xffedcd],[13,8,185,3.7],[16,10.6,167,3.8,0xffedde],[-13,18.4,109,3.4],
  [143,80.1,-401,5.25,0xc89069],[104,83.1,-445,4],[151,85.1,-456,4.1],
  [63,91.1,-503,3],[172,85.1,-449,5],[80,97.1,-526,4],
  [145,102.1,-550,3.4],[58,104.1,-537,3.6],[139.8,102.1,-615.6,3.65,0xe6d7cd],
- [69,92.1,-665,4],...terraces,
- [164,85.1,-439,6.4],[142,90.1,-501,4.7],[64,104.1,-578,5],[81,92.1,-650,3.8],
+ [69,92.1,-665,4],
+ [164,85.1,-439,6.4],[142,90.1,-501,4.7],[64,104.1,-578,5],[81,92.1,-650,3.8,0xffdfbe],
  [101,83.1,-429,5.4],[150,102.1,-566,5.6],[163,85.1,-467,5.8],[154,80.1,-394,5.6]
 ];
 const shoals=[[118,79,-413],[123,92,-482],[119,92,-513],[101,103,-565]];
@@ -28,7 +28,7 @@ export function nearestHabitat(kind){
  return spots.map(a=>vec(...a.slice(0,3))).sort((a,b)=>
    a.distanceToSquared(camera.position)-b.distanceToSquared(camera.position))[0]
 }
-function terracesAndFlowers(){
+function vinesAndFlowers(){
  // Small cascades of leaves wrap around the lamps on the long stairs.
  for(const p of lampPositions){
   if(!(p.z>65||p.z<-790))continue;
@@ -47,24 +47,6 @@ function terracesAndFlowers(){
   }
  }
  flush();
- for(const [x,y,z,r] of terraces){
-  island(x,y-.22,z,r+1.6,12);
-  col(x,y-.14,z,r+.98,.28,0x93b650,0,1,32);
-  for(let i=0;i<34;i++){
-   const a=TAU*i/34,d=r+.77;
-   const X=x+d*cos(a),Z=z+d*sin(a);
-   const rock=shape('meadow-rock',()=>new T.DodecahedronGeometry(1));
-   put(rock,i%3===0?0xb7bd65:0x699947,X,y-.19,Z,.82,.39+.21*sin(i),1.08,0,.18,-a);
-   if(i%3===0){
-    for(let k=0;k<8;k++){
-     const px=X+1.26*cos(a)+.21*sin(k),pz=Z+1.26*sin(a);
-     link(vec(px,y-k*.54,pz),vec(X+1.26*cos(a)+.21*sin(k+1),y-(k+1)*.54,pz),.048,0x5d873b);
-     gem(px+.17*(k%2?1:-1),y-.54*k,pz,.193,.31,0x96bf54,0)
-    }
-   }
-  }
-  flush()
- }
  // Densely planted groups, with an open strip down the middle for the hares.
  const shades=[0xfba2b0,0xfece60,0xfff3cf,0xda9eff,0x9888fe,0xff879e];
  clearings.forEach(([x,y,z,r],i)=>{
@@ -200,7 +182,7 @@ function makeRabbit(x,y,z,r,fur,index){
  const home=vec(x,y,z),start=home.clone(),goal=home.clone(),spot=home.clone();
  const away=vec();
  const accent=fur===0xc89069?0x9d694e:0xe9bf9f;
- let angle=r>6?-.09:index*.5,elapsed=0,duration=0,rest=3.8+index%4*.48,turn=0;
+ let angle=index*.5,elapsed=0,duration=0,rest=3.8+index%4*.48,turn=0;
  return (ball,t,dt,night)=>{
   const distance=spot.distanceTo(camera.position);
   if(distance>90)return;
@@ -237,7 +219,7 @@ function makeRabbit(x,y,z,r,fur,index){
    spot.lerpVectors(start,goal,(Math.floor(p*hops)+smooth(0,1,u))/hops)
   }
   const blink=Math.max(sleeping,smooth(.985,1,sin(t*1.77+index)));
-  joint(spot.x,spot.y,spot.z,angle,0,0,r>6?1.52:1.28);
+  joint(spot.x,spot.y,spot.z,angle,0,0,1.28);
   ball(0x67812f,0,.014,0,.43-hop*.09,.029,.66-hop*.09);
   joint(0,.52*hop,0,0,0,0,1.14);
   const breath=.012*sin(t*3);
@@ -431,7 +413,7 @@ function fireflies(){
 }
 
 export function makeWildlife(){
- terracesAndFlowers();
+ vinesAndFlowers();
  const tiny=new T.SphereGeometry(1,13,9);
  const patches=clearings.map(([x,y,z,r,fur],i)=>({
   blades:grass(x,y,z,r,i+243),
