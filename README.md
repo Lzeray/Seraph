@@ -4,11 +4,11 @@
 
 [![Swifts above the winged gateway at sunrise](docs/wings.jpg)](https://lzeray.github.io/Seraph/)
 
-A continuous two-minute flight through a floating city, followed by open exploration. The title screen is silent until you click **Begin ascent**. The first score builds through the gates and gives way to a quieter loop as you take the controls.
+A continuous two-minute flight through a floating city, followed by open exploration. The title screen is silent until you choose a flight. The first score builds through the gates and gives way to a quieter loop as you take the controls.
 
 ## Play
 
-Click **Begin ascent** for the guided journey. Press **Free flight** at any moment to keep exploring from that exact position. No account or install is needed. The live world requires WebGL 2 and hardware acceleration. **Watch film** plays the same journey as video. The player starts at 1080p on large screens and 720p on small screens or with data saving enabled. Switch quality at any time and use **Save MP4** to download the selected version.
+Choose **Begin ascent** for the guided journey or **Explore meadow** to start beside the rabbits. Press **Free flight** at any moment to keep exploring from that exact position. No account or install is needed. The live world requires WebGL 2 and hardware acceleration. **Daylight film · MP4** opens the pre-recorded daytime version. The player starts at 1080p on large screens and 720p on small screens or with data saving enabled. Switch quality at any time and use **Save MP4** to download the selected version.
 
 For offline play, press **L** and choose **Download offline HTML**, then open **Seraph.html** in a browser. Building from source with `npm ci` and `npm run build` creates the same standalone file as **index.html**. It includes the renderer, world, typefaces, two instrumental scores, wind, water and rustling trees. Offline play uses no network requests. If a browser policy restricts local HTML files, run `npm start` with Python 3 installed and visit [localhost](http://127.0.0.1:8020/).
 
@@ -33,9 +33,11 @@ Look to the left around 0:39 for a small dedication. Choose Vesper Chapel in **P
 
 Hold **W**, **A**, **S** or **D** and move the mouse to turn. You can leave both mouse buttons up. At rest, drag to look around or use the arrow keys. For continuous turning past the screen edges, press **C** or select **Lock mouse** on the left. The cursor disappears and a small dot marks the center. Press **Esc** or **C** to release.
 
-Open the time control on the left to choose **Night**, **Dawn**, **Day** or **Evening**. **Auto** completes one cycle every four minutes. **T** cycles through the options even while the mouse is locked. Press **R** to replay the same camera path and score under the current sky. Auto holds the light for the journey and resumes when you take control. The night flight has no solar flares or white flashes.
+**Touchpad** lets you steer on laptops that disable the pointer during typing. Turn it on at the left or [start in touchpad mode](https://lzeray.github.io/Seraph/?controls=touchpad). Tap **W**, release it and swipe to steer. Tap **W** again to stop. **V** toggles a slow glide with either control scheme.
 
-Try flying low along the flower beds or hovering by a pool. A few meadows are home to shy rabbits. Give them a little space and watch their ears. Look under the lily pads for koi, then come back at dusk as the petals fold and the fireflies come out. These small details are yours to find in free flight.
+Open the time control on the left to choose **Night**, **Dawn**, **Day** or **Evening**. **Auto** completes one cycle every four minutes. **T** cycles through the options even while the mouse is locked. Click **Replay** on the bottom bar or press **R** to replay the same camera path and score under the current sky. The sky button also works during the journey and on the title screen. [Start under the stars](https://lzeray.github.io/Seraph/?sky=night). Auto holds the light for the journey and resumes when you take control. The night flight has no solar flares or white flashes.
+
+Try flying low along the flower beds or hovering by a pool. A few meadows are home to shy rabbits. Give them a little space and watch their ears. Look under the lily pads for koi, then come back at dusk as the petals fold and the fireflies come out. Listen for a faint chirp as nearby fireflies light up. Use **Places → Wildlife nearby** for directions to rabbits, owls and koi.
 
 There are six little encounters, one near each chapter. Search on your own or open **Places → Little wonders** and pick a clue. Fly close enough to say hello. The creatures respond to your presence and a heart appears. Discoveries stay in this browser when local storage is available.
 
@@ -53,9 +55,10 @@ There are six little encounters, one near each chapter. Search on your own or op
 | Free flight | Lock or release the mouse | C to toggle, Esc to release |
 | Free flight | Look around | Move the mouse while flying, lock it, drag or use arrow keys |
 | Free flight | Fly and strafe | W A S D |
+| Free flight | Toggle glide | V, or tap W in touchpad mode |
 | Free flight | Rise | Space or E |
 | Free flight | Descend | Ctrl or Q. Use Q when combining with W to avoid browser shortcuts. |
-| Free flight | Change time of day | T or the time control on the left |
+| All | Change time of day | T or the time control on the left |
 | Free flight | Accelerate | Hold Shift |
 | Free flight | Change speed | Scroll or click the speed control under ? |
 | Free flight | Set a waypoint | G or Places |
@@ -73,18 +76,18 @@ Touch controls appear on small screens and touch devices. Drag to turn, use the 
 
 A continuous camera spline follows a smooth timing curve. The rhythm builds from the first piano notes to a fast orchestral breakbeat with an original solo violin. The middle passage runs at 172 BPM. The final drum passage resolves around 1:30, leaving a quiet approach to the sanctuary. The two-minute stereo mix is embedded in assets/rise.mp3. After the tour the sound crossfades into a looping free-flight score. The listener follows the camera. Each waterfall, pool and grove contributes to a stereo field weighted by distance and orientation.
 
-Lens softness controls the spread of colors at the edge of vision. Focus radius changes how far the sharp central area extends. Sun glare controls the luminous veil, streaks and aperture reflections. The interactive scene and the movie share the same WebGL lens shader. Both use a 47% focus radius by default. Motion blur changes with turns and musical cues. The film adds a short fade to ivory at the end.
+Lens softness controls the spread of colors at the edge of vision. Focus radius changes how far the sharp central area extends. Sun glare controls the luminous veil, streaks and aperture reflections. The default focus radius is 47%. Motion blur changes with turns and musical cues. The film adds a short fade to ivory at the end.
 
 ## Build and check
 
-Use Node.js 20+ and npm. Run `npm ci` and `npm run build` to recreate index.html. The cloud textures are already included. Run `node tools/check.mjs` to validate the camera, weather, sun breaks and spatial audio. The optional smoke test needs Python, Playwright and Chromium. Run `python3 tools/smoke.py` from the project directory.
+Use Node.js 20+ and npm. Run `npm ci` and `npm run build` to recreate index.html. The interactive scene builds the 3D cloud density field at startup. Run `node tools/check.mjs` to validate the camera, weather, sun breaks and spatial audio. The optional smoke test needs Python, Playwright and Chromium. Run `python3 tools/smoke.py` from the project directory.
 
 - **src/world.js**, **src/chapters.js**, **src/flight.js** and **src/pace.js** define the landmarks, chapter timing and camera spline.
-- **src/daylight.js** controls the sky cycle and flower opening. **src/wildlife.js** animates the animals and meadows. **src/wonders.js** handles the six encounters with clues.
+- **src/daylight.js** controls the sky cycle and flower opening. **src/wildlife.js** and **src/grass.js** animate animals and meadows. **src/clouds.js** integrates cloud density up to the nearest surface along each viewing ray. **src/wonders.js** handles the six encounters with clues.
 - **src/architecture.js**, **src/shrines.js**, **src/grove.js**, **src/blossom.js**, **src/petals.js**, **src/springs.js** and **src/swifts.js** build the scenery from procedural 3D geometry.
 - **src/weather.js**, **src/optical-pass.js**, **src/solar.js**, **src/render.js**, **src/visibility.js**, **src/materials.js** and **src/wind.js** implement shading, visibility, lens effects, motion and wind.
 - **src/sound.js** and **src/ambience.js** handle Web Audio playback, fades, loops and seeking.
-- **tools/clouds.cpp** generates the cloud sprites offline. To regenerate them on Linux with OpenMP and FFmpeg, run the following commands.
+- **tools/clouds.cpp** generates the original background sprites used for the recorded film. To regenerate them on Linux with OpenMP and FFmpeg, run the following commands.
 
 ```sh
 g++ -O3 -ffast-math -fopenmp tools/clouds.cpp -o /tmp/seraph-clouds

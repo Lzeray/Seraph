@@ -103,3 +103,37 @@ export function mute(){
  muted=!muted;
  if(master)master.gain.setTargetAtTime(muted?0:.8,clock(),.036);
 }
+
+// A short, airy two-part insect chirp. Follow the closest flashing swarm
+// through the same stereo field and master mute as the rest of the world.
+let nextChirp=0;
+const offset=new Vector3();
+export function fireflySound(camera,source,level){
+ if(!ctx||muted||ctx.state!=='running'||clock()<nextChirp)return;
+ offset.copy(source).sub(camera.position);
+ const d=offset.length();
+ if(d>33)return;
+ const t=clock(),gain=level*.039*(1-d/33)**2;
+ const pan=ctx.createStereoPanner?.();
+ if(pan){
+  right.set(1,0,0).applyQuaternion(camera.quaternion);
+  pan.pan.value=offset.dot(right)/(d+1);
+  pan.connect(master)
+ }
+ const tone=ctx.createOscillator(),envelope=ctx.createGain();
+ const f=1370+420*Math.random();
+ tone.frequency.setValueAtTime(f,t);
+ tone.frequency.exponentialRampToValueAtTime(f*1.3,t+.058);
+ tone.frequency.exponentialRampToValueAtTime(f*.91,t+.14);
+ tone.frequency.exponentialRampToValueAtTime(f*1.19,t+.22);
+ const v=envelope.gain;
+ v.setValueAtTime(0,t);
+ v.linearRampToValueAtTime(gain,t+.014);
+ v.exponentialRampToValueAtTime(.00001,t+.123);
+ v.linearRampToValueAtTime(gain*.55,t+.154);
+ v.exponentialRampToValueAtTime(.00001,t+.35);
+ tone.connect(envelope);envelope.connect(pan||master);
+ tone.onended=()=>{tone.disconnect();envelope.disconnect();pan?.disconnect()};
+ tone.start(t);tone.stop(t+.36);
+ nextChirp=t+1.45+Math.random()*1.75
+}

@@ -7,12 +7,11 @@ const read=p=>fs.readFileSync(p,'utf8');
 const data=(mime,path)=>'data:'+mime+';base64,'+fs.readFileSync(path).toString('base64');
 const {outputFiles}=await build({entryPoints:['src/main.js'],bundle:true,format:'iife',write:false,minify:true,target:'es2020',legalComments:'none'});
 const scores=['rise','quiet','wind','brook','leaves'].map(n=>'assets/'+n+'.mp3');
-const clouds=Array.from({length:5},(_,i)=>data('image/webp','assets/cloud'+i+'.webp'));
 const licenses=['three','@fontsource/manrope','@fontsource/cinzel'].map(n=>read('node_modules/'+n+'/LICENSE')).join('\n');
 const css=read('src/style.css').replaceAll(/FONT\((.*?)\)/g,(_,n)=>data('font/woff2','node_modules/@fontsource/'+n+'/files/'+n+'-latin-400-normal.woff2'));
 function page(online){
  const music=online?scores:scores.map(path=>data('audio/mpeg',path));
- const js='const ASSETS='+JSON.stringify({clouds,music})+';\n'+outputFiles[0].text;
+ const js='const ASSETS='+JSON.stringify({music})+';\n'+outputFiles[0].text;
  let html=read('src/index.html').replace('/**/',()=>css).replace('/*bundle*/',()=>js.replaceAll('</script','<\\/script'));
  if(online){
   html=html.replace('<!--social-->',`<meta property="og:title" content="Seraph · Bloom">
@@ -21,7 +20,7 @@ function page(online){
 <meta property="og:image" content="https://lzeray.github.io/Seraph/cover.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <style>body.no-webgl{--cover:url('./cover.jpg')}</style>`)
-   .replace('<!--film-->',`<a href="./film/" id="film"><svg aria-hidden="true"><use href="#playIcon"/></svg>Watch film</a>`)
+   .replace('<!--film-->',`<a href="./film/" id="film"><svg aria-hidden="true"><use href="#playIcon"/></svg>Daylight film · MP4</a>`)
    .replace('<!--offline-->','<a id="offline" download="Seraph.html" href="./Seraph.html">Download offline HTML ↓</a>')
    .replace('<!--fallback-->','<a href="./film/">Watch the film instead →</a>');
  }

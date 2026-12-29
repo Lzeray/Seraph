@@ -22,20 +22,22 @@ export const flowerVertex=`
     // Close the two whorls from inside out. The tip curves back to the
     // axis while the sides overlap around the pistil, even on tilted stems.
     float seed=fract(sin(dot(anchor.xz,vec2(12.81,31.72)))*301.42);
-    float lag=.14*seed+.11*normal.y;
-    float rest=smoothstep(lag,lag+.74,flowerSleep);
+    float lag=.12*seed+.09*normal.y;
+    float rest=smoothstep(lag,lag+.69,flowerSleep);
     float u=uv.x;
     float curve=sin(3.14159265*u);
     vec3 side=vec3(-dir.z,0.,dir.x);
-    vec3 bud=dir*(.036+.29*curve+.088*(1.-u))*normal.y;
-    bud+=side*uv.y*(.016+.218*curve)*normal.y;
-    bud.y=(.045+1.12*u+.057*uv.y*uv.y*curve)*normal.y;
+    vec3 bud=dir*(.011+.244*curve+.097*(1.-u))*normal.y;
+    bud+=side*uv.y*(.013+.208*curve)*normal.y;
+    bud.y=(.045+1.3*u+.057*uv.y*uv.y*curve)*normal.y;
+    // Nod down as the tips meet. Bend from the base, keeping the stem still.
+    bud.x+=.22*rest*u*u*normal.y;
     p=mix(p,bud,rest);
     vec4 wp=instanceMatrix*vec4(p,1.);
     float sway=wind*smoothstep(.04,1.,u)*(1.-.88*rest);
     wp.x+=(sin(wp.y*.182+clock*2.7+wp.z*.09)+sin(wp.z*.37-clock*1.75))*sway*.52;
     wp.y+=sin(wp.x*.37-clock*2.1)*sway*.31;
-    petal=uv;tint=instanceColor*(1.+.17*normal.x+.08*normal.z);
+    petal=uv;tint=instanceColor*(1.+.17*normal.x+.08*normal.z+.33*rest);
     distanceToEye=distance(wp.xyz,cameraPosition);
     gl_Position=projectionMatrix*viewMatrix*wp;
   }`;

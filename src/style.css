@@ -153,3 +153,38 @@ kbd{font:600 11px Manrope,sans-serif;min-width:21px;padding:2px 4px;color:var(--
 #clues button{padding:9px 5px;border:1px solid #fff3;border-radius:9px;font-size:12px;line-height:1.35}
 #clues button:hover,#clues .found{background:#ffdf9a12;border-color:#ffdf9a66;color:var(--gold)}
 #places:has(details[open]){max-height:calc(100dvh - 152px)}
+
+#starts{display:flex;align-items:center;justify-content:center;gap:12px}
+#meadow{color:#fff7de;backdrop-filter:blur(16px);background:#12192b9c;border:1px solid #fff4d690;border-radius:36px;font-size:clamp(15px,1.8vh,19px);height:clamp(48px,6.65vh,64px);padding:0 27px}
+#meadow:hover{color:var(--gold);border-color:var(--gold);background:#131a2fcc}
+#journeySky{position:absolute;z-index:4;left:var(--pad);top:max(4.5vh,env(safe-area-inset-top),17px);padding:0 14px 0 9px;font-size:13px}
+[data-mode=free] #journeySky{display:none}
+#habitats{display:flex;gap:6px;margin-bottom:16px}
+#habitats button{flex:1;padding:10px 0;border-radius:10px;background:#ffe8b70e;color:#ffe5b1;border:1px solid #eed39b4a;font-size:13px}
+#habitats button:hover{background:#ffdf9a22;border-color:var(--gold)}
+#flightOptions:has(#skyButton[aria-expanded=true]) #cruise{display:none}
+@media (max-width:530px){
+ #starts{gap:7px}
+ #starts #begin,#meadow{font-size:13px;padding:0 13px}
+ #journeySky{font-size:12px}
+ #toast{white-space:normal;width:max-content}
+}
+@media (pointer:coarse){#cruise,#journeySky kbd{display:none}}
+@media(max-height:540px){
+ #meadow{height:38px;font-size:13px}
+ #film{left:auto;top:auto;bottom:0;right:var(--pad);position:absolute}
+}
+@media(max-width:720px) and (max-height:540px){
+ #film{position:static;margin-top:8px;font-size:11px}
+ #promise{display:none}
+}
+
+#again{padding-inline:13px;font-size:12px;gap:7px;white-space:nowrap}
+#again span{color:#fff3d8}
+#padMode small{font-size:11px;color:#ffdf9a}
+#padMode svg{width:21px;height:20px;stroke-width:1.55}
+#flightOptions:has(#skyButton[aria-expanded=true]) #padMode{display:none}
+@media (max-width:520px){#again span{display:none}#again{padding:0}}
+@media (pointer:coarse) and (not (any-pointer:fine)){#padMode{display:none}}
+@media (pointer:coarse) and (any-pointer:fine){#lock,#cruise{display:inline-flex}}
+@media(max-height:520px){#flightOptions{gap:4px}#flightOptions>button{padding-block:3px}}

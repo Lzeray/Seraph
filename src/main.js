@@ -10,7 +10,7 @@ import * as sound from './sound.js';
 import {gusts,localWind} from './wind.js';
 import {createDaylight,phases} from './daylight.js';
 import {makeWonders,wonders} from './wonders.js';
-import {makeWildlife} from './wildlife.js';
+import {makeWildlife,nearestHabitat} from './wildlife.js';
 
 const $=q=>document.querySelector(q);
 const body=document.body,seek=$('#seek'),caption=$('#caption'),rail=$('#rail');
@@ -26,7 +26,19 @@ const stick={x:0,y:0,id:null},joy=$('#joystick');
 let eco=false,quality=0;
 const before=new T.Quaternion();
 const daylight=createDaylight();
-let replay=false;
+// The authored lighting is only used until the first time selection or handover.
+let customSky=false,cruise=false;
+let lastPointer=null,lastMouse=null;
+const controlsKey='seraph.touchpad';
+let tapToFly=new URLSearchParams(location.search).get('controls')==='touchpad';
+try{tapToFly||=localStorage.getItem(controlsKey)==='true'}catch{}
+const savedSky='seraph.sky.v2';
+let initialSky=new URLSearchParams(location.search).get('sky');
+try{initialSky??=sessionStorage.getItem(savedSky)}catch{}
+const initialPhase=phases.findIndex(name=>name.toLowerCase()===initialSky?.toLowerCase());
+if(initialPhase>=0){
+ customSky=true;daylight.choose(initialPhase);daylight.hold()
+}
 const gentle=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const acts=['I','II','III'];
 const toast=(text,duration=2100)=>{
@@ -56,8 +68,27 @@ function icon(id,symbol,title){
  b.querySelector('use').setAttribute('href','#'+symbol);
  b.setAttribute('aria-label',title);b.title=title
 }
+function showPad(){
+ $('#padMode').setAttribute('aria-pressed',String(tapToFly));
+ $('#padMode small').textContent=tapToFly?'On':'Off';
+ $('#hint .desktop').textContent=tapToFly?
+  'Tap W to fly or stop  ·  Swipe to turn  ·  C to lock the cursor':
+  'WASD + mouse to fly  ·  Ctrl to descend  ·  V to glide'
+}
+$('#padMode').onclick=()=>{
+ panel();resetMotion();tapToFly=!tapToFly;showPad();
+ try{localStorage.setItem(controlsKey,String(tapToFly))}catch{}
+ toast(tapToFly?'Touchpad on · Tap W to fly or stop':'Hold W to fly',2300)
+};
+function setCruise(on){
+ cruise=on;
+ $('#cruise').setAttribute('aria-pressed',String(on));
+ $('#cruise span').textContent=on?'Stop gliding':'Glide';
+ dirty=true
+}
 function resetMotion(){
- lastMouse=null;
+ lastPointer=lastMouse=null;
+ if(cruise)setCruise(false);
  keys.clear();drag=null;velocity.setScalar(0);stick.x=stick.y=0;stick.id=null;
  joy.firstElementChild.style.transform=''
 }
@@ -76,8 +107,8 @@ function pause(on){
 }
 async function launch(){
  if(loading)return;
- replay=mode==='free';
- if(replay)daylight.hold();
+ if(customSky)daylight.hold();
+ showTime();
  unlock();
  loading=true;
  $('#begin span').textContent='Taking flight…';$('#begin').disabled=true;
@@ -97,7 +128,8 @@ function release(auto=false){
  worldClock=pos;
  view(cue(pos),camera);
  ui('free');setCamera();
- if(!replay)daylight.reset(pos<29?1:pos<89?2:3);
+ if(!customSky)daylight.reset(pos<29?1:pos<89?2:3);
+ customSky=true;
  showTime();
 
  $('#hint').classList.add('show');
@@ -132,6 +164,11 @@ function mark(place,index=-1){
  secret=index;
  panel();waypoint=vec(...place[2]);$('#waypoint').hidden=false;
  $('#waypoint strong').textContent=place[0];guide()
+}
+for(const kind of ['Rabbits','Owls','Koi']){
+ const button=document.createElement('button');button.textContent=kind;
+ button.onclick=()=>mark([kind,0,nearestHabitat(kind).toArray()]);
+ $('#habitats').appendChild(button)
 }
 landmarks.forEach(place=>{
  const b=document.createElement('button');b.textContent=place[0];
@@ -212,6 +249,12 @@ function rate(value,notify=true){
 }
 function showTime(){
  const label=phases[daylight.current]+(daylight.mode===-1?' · Auto':'');
+ $('#journeySky span').textContent=customSky?phases[daylight.current]:'Journey sky';
+ const sky=phases[daylight.current];
+ $('#again span').textContent='Replay · '+sky;
+ $('#again').title='Replay · '+sky+' (R)';
+ $('#again').setAttribute('aria-label','Replay journey · '+sky);
+ body.dataset.sky=customSky?sky:'Original';
  const output=$('#skyButton span');
  if(output.textContent!==label)output.textContent=label;
  for(const b of document.querySelectorAll('#skyPanel button')){
@@ -219,9 +262,25 @@ function showTime(){
  }
 }
 function chooseTime(index){
- daylight.choose(index);showTime();panel();dirty=true;
+ if(loading)return;
+ if(mode!=='free'&&index===-1){
+  customSky=false;daylight.reset(1)
+ }else{
+  customSky=true;daylight.choose(index);
+  if(mode!=='free')daylight.hold()
+ }
+ try{
+  if(index<0)sessionStorage.removeItem(savedSky);
+  else sessionStorage.setItem(savedSky,phases[index])
+ }catch{}
+ showTime();panel();dirty=true;
  if(hidden)toast($('#skyButton span').textContent,1100)
 }
+function nextSky(){
+ chooseTime(!customSky||daylight.mode===-1?0:daylight.mode===3?-1:daylight.mode+1)
+}
+$('#journeySky').onclick=nextSky;
+$('#cruise').onclick=()=>{panel();setCruise(!cruise)};
 $('#skyButton').onclick=()=>panel('skyPanel');
 for(const b of document.querySelectorAll('#skyPanel button')){
  b.onclick=()=>chooseTime(Number(b.dataset.phase))
@@ -258,6 +317,23 @@ addEventListener('pointerdown',e=>{
 });
 $('#map').onclick=()=>panel('places');$('#help').onclick=()=>panel('guide');
 $('#begin').onclick=$('#again').onclick=launch;
+$('#meadow').onclick=async()=>{
+ if(loading)return;
+ loading=true;
+ const ok=await sound.prepare();
+ if(!ok)toast('Audio unavailable. Flying silently.');
+ loading=false;
+ if(!customSky){
+  daylight.reset(2);daylight.advance(3);customSky=true
+ }
+ ui('free');showTime();pos=worldClock=0;
+ camera.position.set(-23.6,58.8,255.7);
+ camera.lookAt(-23.7,57.56,249);
+ setCamera();sound.start(0,true);
+ lastTick=lastDraw=performance.now();
+ dirty=true;$('#hint').classList.add('show');
+ hintTimer=setTimeout(()=>$('#hint').classList.remove('show'),7200)
+};
 $('#pause').onclick=()=>pause(!paused);$('#skip').onclick=()=>release(false);
 $('#sound').onclick=()=>{
  sound.mute();icon('#sound',sound.muted?'silent':'speaker',sound.muted?'Unmute (M)':'Mute (M)')
@@ -305,7 +381,7 @@ document.addEventListener('pointerlockerror',lockError);
 document.addEventListener('pointerlockchange',()=>{
  if(locked()&&(mode!=='free'||loading)){unlock();return}
  const on=locked();
- drag=null;lastMouse=null;
+ drag=null;lastPointer=lastMouse=null;
  body.classList.toggle('mouse-look',on);
  $('#lock').setAttribute('aria-pressed',String(on));
  $('#lock kbd').textContent=on?'Esc':'C';
@@ -316,29 +392,48 @@ function look(dx,dy,sensitivity){
  yaw-=dx*sensitivity;pitch=clamp(pitch-dy*sensitivity,-1.55,1.55);
  dirty=true
 }
-// Listen above the HUD so moving across an overlay cannot interrupt a turn.
-// A captured drag is already handled by pointermove, never apply both deltas.
-let lastMouse=null;
-document.addEventListener('mousemove',e=>{
+// Capture at the window, including moves over the HUD and pointer-only
+// devices. Locked browsers may deliver only mousemove. Ignore the synthetic
+// compatibility event when pointermove already supplied this sample.
+function turnWithMouse(e){
+ if(mode!=='free'||paused||loading)return;
  const previous=lastMouse;
  lastMouse={x:e.clientX,y:e.clientY};
- if(mode!=='free'||paused||loading)return;
- if(locked()){look(e.movementX,e.movementY,.00225);return}
- if(drag||e.buttons||!travel.some(code=>keys.has(code))||e.sourceCapabilities?.firesTouchEvents)return;
- if(e.movementX||e.movementY)look(e.movementX,e.movementY,.00225);
- else if(previous)look(e.clientX-previous.x,e.clientY-previous.y,.00225)
+ const held=locked();
+ if(!held&&!cruise&&!drag&&!travel.some(code=>keys.has(code)))return;
+ let dx=e.movementX||0,dy=e.movementY||0;
+ if(!held&&previous){
+  const x=e.clientX-previous.x,y=e.clientY-previous.y;
+  if(x||y){dx=x;dy=y}
+ }
+ if(!dx&&!dy)return;
+ const sensitivity=drag&&!held?1.55/Math.max(330,innerHeight):.00225;
+ look(dx,dy,sensitivity);
+ if(e.type==='pointermove')lastPointer=e
+}
+window.addEventListener('pointermove',e=>{
+ if(e.pointerType==='touch'||e.pointerType==='pen'){
+  if(!drag||drag.id!==e.pointerId||paused||mode!=='free')return;
+  look(e.clientX-drag.x,e.clientY-drag.y,1.91/Math.max(330,innerHeight));
+  drag.x=e.clientX;drag.y=e.clientY;
+  return
+ }
+ turnWithMouse(e)
 },true);
-document.addEventListener('mouseleave',()=>lastMouse=null);
+window.addEventListener('mousemove',e=>{
+ if(e.sourceCapabilities?.firesTouchEvents)return;
+ const p=lastPointer;
+ lastPointer=null;
+ if(p&&Math.abs(e.timeStamp-p.timeStamp)<8&&p.clientX===e.clientX&&p.clientY===e.clientY)return;
+ turnWithMouse(e)
+},true);
+document.addEventListener('mouseleave',()=>lastPointer=lastMouse=null);
 canvas.onpointerdown=e=>{
  if(mode!=='free'||drag||locked())return;
  if(hidden&&e.pointerType==='touch')clean(false);
- panel();drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)
-};
-canvas.onpointermove=e=>{
- if(locked()||!drag||drag.id!==e.pointerId)return;
- const rate=(e.pointerType==='touch'?1.91:1.55)/Math.max(330,innerHeight);
- look(e.clientX-drag.x,e.clientY-drag.y,rate);
- drag.x=e.clientX;drag.y=e.clientY
+ panel();drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+ lastMouse=drag;
+ canvas.setPointerCapture(e.pointerId)
 };
 canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
 canvas.onwheel=e=>{if(mode==='free')rate(speed*Math.exp(-e.deltaY*.0017))};
@@ -363,6 +458,14 @@ addEventListener('keydown',e=>{
  const k=e.code;
  if(e.target.matches('#settings input,#settings select')&&k!=='Escape'&&k!=='KeyL'&&!$('#settings').hidden)return;
  if(mode==='free'&&movement.has(k)){
+  // Some touchpad drivers discard all motion while a key is held.
+  // Latch forward on the first press so the key can be released at once.
+  if(tapToFly&&k==='KeyW'){
+   e.preventDefault();
+   if(!e.repeat)setCruise(!cruise);
+   return
+  }
+  if(!e.repeat&&cruise&&(k==='KeyW'||k==='KeyS'))setCruise(false);
   e.preventDefault();keys.add(k);return
  }
  if(e.ctrlKey)return;
@@ -373,7 +476,8 @@ addEventListener('keydown',e=>{
  if(k==='KeyP')photo();
  if(k==='KeyF')$('#full').click();
  if(k==='KeyM')$('#sound').click();
- if(k==='Escape'){unlock();clean(false)}
+ if(k==='Escape'){unlock();setCruise(false);clean(false)}
+ if(k==='KeyT')nextSky();
  if(k==='KeyH'&&mode!=='home')clean(!hidden)
  if(mode==='tour'){
   if(k==='Space')pause(!paused);
@@ -381,7 +485,7 @@ addEventListener('keydown',e=>{
  }
  if(mode==='free'){
   if(k==='KeyC')toggleLock();
-  if(k==='KeyT')chooseTime(daylight.mode===3?-1:daylight.mode+1);
+  if(k==='KeyV')setCruise(!cruise);
   if(k==='KeyR')launch();
   if(k==='KeyG'){clean(false);panel('places')}
  }
@@ -399,7 +503,7 @@ function fly(dt){
  pitch=clamp(pitch+(key('ArrowUp')-key('ArrowDown'))*dt*1.3,-1.55,1.55);
  bank*=Math.exp(-5*dt);
  camera.rotation.set(pitch,yaw,bank,'YXZ');
- const fore=key('KeyW')-key('KeyS')-stick.y,side=key('KeyD')-key('KeyA')+stick.x;
+ const fore=(cruise?.38:key('KeyW'))-key('KeyS')-stick.y,side=key('KeyD')-key('KeyA')+stick.x;
  const rise=Math.max(key('KeyE'),key('Space'))-Math.max(key('KeyQ'),key('ControlLeft'),key('ControlRight'));
  intent.set(side,0,-fore).applyQuaternion(camera.quaternion);
  intent.y+=rise;
@@ -448,12 +552,12 @@ function draw(dt=0){
  if(mode==='free')guide();
  const exploring=mode==='free';
  wildlife(worldClock,exploring,dt,daylight.weights);
- paint(worldClock,beat,flash,blur,exploring||replay?daylight:null,exploring);
+ paint(worldClock,beat,flash,blur,customSky?daylight:null,exploring);
  dirty=false
 }
 function loop(ms){
  requestAnimationFrame(loop);
- const still=mode==='home'||(mode==='free'&&!drag&&!locked()&&!keys.size&&!stick.id&&velocity.lengthSq()<.002);
+ const still=mode==='home'||(mode==='free'&&!cruise&&!drag&&!locked()&&!keys.size&&!stick.id&&velocity.lengthSq()<.002);
  if(document.hidden||(!dirty&&(paused||(mode==='home'&&worldClock>8)||ms-lastDraw<(still?65:eco?32:15.5))))return;
  const dt=clamp((ms-lastTick)*.001,0,.115);
  if(mode==='tour'){
@@ -497,6 +601,7 @@ addEventListener('resize',()=>{
  if(!eco)scale=1;
  measure()
 });
-draw();
+showPad();showTime();draw();
+$('#meadow').disabled=false;
 $('#begin').disabled=false;$('#begin span').textContent='Begin ascent';
 requestAnimationFrame(loop);

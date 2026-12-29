@@ -1,6 +1,7 @@
 import {resolution} from './quality.js';
 import {flowerVertex,flowerFragment} from './petals.js';
-import {front,driftCloud} from './weather.js';
+import {front} from './weather.js';
+import {cloudVolumes} from './clouds.js';
 import {diffusion,lensState,setLight} from './optical-pass.js';
 import * as T from 'three';
 import {mineral} from './materials.js';
@@ -265,8 +266,7 @@ export function rotor(x,y,z,make,speed,axis='z',offset=0){
  });
  group.matrix.copy(root);return group
 }
-const textures=new T.TextureLoader();
-const clouds=ASSETS.clouds.map(item=>textures.load(item));
+
 const softGlow=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:fx,
  vertexShader:`attribute vec3 tone;attribute float size;attribute float sharp;
  varying vec3 color;varying vec2 v;varying float star;
@@ -305,107 +305,9 @@ export function cloud(x,y,z,width,opacity=1,bank=0){
  banks.push({x,y,z,width,opacity,bank,tex:Math.floor(rand()*5),flip:rand()>.5?1:-1,
              speed:range(.15,.44),center:vec(),depth:0,w:0,h:0})
 }
-// Keep transparent clouds in back-to-front order but submit the entire sky
-// in a single draw. The texture derivatives are computed before texture selection.
+let drawClouds;
 export function finishClouds(){
- const mat=new T.ShaderMaterial({
-  uniforms:{...fx,maps:{value:clouds}},
-  transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
-  vertexShader:`
-   attribute vec4 centerWidth,cloudData;
-   attribute vec3 layer;
-   varying vec2 st;
-   varying vec3 delta,params;
-   varying vec2 climate;
-   void main(){
-    vec2 p=position.xy*vec2(centerWidth.w,cloudData.x);
-    vec3 offset=layer.x<.5?vec3(p.x,p.y,0.):layer.x<1.5?vec3(0.,p.y,p.x):vec3(p.x,0.,p.y);
-    delta=centerWidth.xyz-cameraPosition;
-    climate=layer.yz;
-    st=vec2(cloudData.y>0.?uv.x:1.-uv.x,uv.y);
-    params=vec3(abs(cloudData.y),cloudData.zw);
-    gl_Position=projectionMatrix*viewMatrix*vec4(centerWidth.xyz+offset,1.);
-   }`,
-  fragmentShader:haze+`
-   varying vec2 st;varying vec3 delta,params;uniform sampler2D maps[5];
-   varying vec2 climate;
-   void main(){
-    float bank=params.z,alpha=params.y;
-    vec2 uv=st;
-    float phase=clock*.21+climate.y;
-    uv.y+=.013*sin(8.*uv.x+phase)+.006*cos(22.*uv.x+phase*.57);
-    uv.x+=.006*sin(13.*uv.y+clock*.24);
-    vec2 dx=dFdx(uv),dy=dFdy(uv);
-    vec4 tex;
-    if(params.x<1.5)tex=textureGrad(maps[0],uv,dx,dy);
-    else if(params.x<2.5)tex=textureGrad(maps[1],uv,dx,dy);
-    else if(params.x<3.5)tex=textureGrad(maps[2],uv,dx,dy);
-    else if(params.x<4.5)tex=textureGrad(maps[3],uv,dx,dy);
-    else tex=textureGrad(maps[4],uv,dx,dy);
-    float d=length(delta);
-    vec3 c=tex.rgb*.925*mix(vec3(1.),vec3(1.05,.88,.86),day);
-    c=mix(c,c*vec3(.82,.74,.98),dusk*.56);
-    c=mix(c,c*vec3(1.09,.92,.78),dawn*.71+ruins);
-    c=mix(c,horizon(normalize(delta)),.38*smoothstep(180.,800.,d));
-    float shade=clamp(climate.x*(.82+.24*bank),0.,1.);
-    vec3 heavy=mix(vec3(.108,.128,.235),vec3(.587,.658,.79),smoothstep(.38,1.,c.g));
-    float high=smoothstep(.37,.84,st.y);
-    heavy+=vec3(.45,.34,.235)*high*smoothstep(.81,1.,c.r);
-    c=mix(c,heavy,shade);
-    vec3 pearl=c*vec3(.132,.178,.358)+vec3(.048,.083,.194)*high*high;
-    c=palette(c,pearl,c*vec3(1.12,.887,.903),c*vec3(.988,1.02,1.09),
-        c*vec3(.93,.543,.618)+vec3(.182,.054,.012)*high);
-    float cover=tex.a*alpha*(1.+.22*shade);
-    gl_FragColor=vec4(c,clamp(cover,0.,1.)*smoothstep(10.,56.,d)*(1.-smoothstep(505.,750.,d)));
-   }`
- });
- const geometry=new T.InstancedBufferGeometry();
- const plane=new T.PlaneGeometry(1,1);
- geometry.index=plane.index;geometry.attributes={...plane.attributes};
- // Three fixed cross-sections replace screen-facing billboards. Turning
- // the camera no longer pivots a cloud around its own center.
- const data=new T.InstancedInterleavedBuffer(new Float32Array(3*11*banks.length),11);
- data.setUsage(T.DynamicDrawUsage);
- geometry.setAttribute('centerWidth',new T.InterleavedBufferAttribute(data,4,0));
- geometry.setAttribute('cloudData',new T.InterleavedBufferAttribute(data,4,4));
- geometry.setAttribute('layer',new T.InterleavedBufferAttribute(data,3,8));
- const mesh=new T.Mesh(geometry,mat);
- mesh.frustumCulled=false;mesh.renderOrder=-50;scene.add(mesh);
- const visible=[],screen=vec(),offset=vec();
- const depthOrder=(a,b)=>b.depth-a.depth;
- events.push(t=>{
-  visible.length=0;
-  const [sx,sy]=[camera.projectionMatrix.elements[0],camera.projectionMatrix.elements[5]];
-  for(const item of banks){
-   driftCloud(item,t);
-   const {center,w}=item;
-   item.depth=center.distanceToSquared(camera.position);
-   if(item.depth>=750*750)continue;
-   screen.copy(center).applyMatrix4(camera.matrixWorldInverse);
-   const radius=w*.71;
-   if(screen.z>=radius||Math.abs(screen.x)*sx+screen.z>radius*Math.hypot(sx,1)
-      ||Math.abs(screen.y)*sy+screen.z>radius*Math.hypot(sy,1))continue;
-   visible.push(item)
-  }
-  visible.sort(depthOrder);
-  let k=0;
-  const dst=data.array;
-  for(const {center,w,h,tex,flip,opacity,bank,weather,z} of visible){
-   offset.subVectors(camera.position,center);
-   const total=offset.x**4+offset.y**4+offset.z**4+1e-8;
-   for(let axis=0;axis<3;axis++){
-    const distance=Math.abs(axis===0?offset.z:axis===1?offset.x:offset.y);
-    const weight=distance**4/total;
-    const alpha=opacity*weight*smooth(8,Math.min(w*.42,68),distance);
-    if(alpha<.005)continue;
-    dst[k++]=center.x;dst[k++]=center.y;dst[k++]=center.z;dst[k++]=w;
-    dst[k++]=axis===2?w*.84:h;dst[k++]=flip*(tex+1);dst[k++]=alpha;dst[k++]=bank;
-    dst[k++]=axis;dst[k++]=weather;dst[k++]=z*.002;
-   }
-  }
-  mesh.visible=k>0;geometry.instanceCount=k/data.stride;
-  data.clearUpdateRanges();data.addUpdateRange(0,k);data.needsUpdate=true
- })
+ drawClouds=cloudVolumes(banks,camera,fx,events,haze,gl,worldTarget,buffer)
 }
 export function particles(){
  const spots=[],keys=[];
@@ -439,7 +341,9 @@ export function particles(){
 const gl=new T.WebGLRenderer({powerPreference:'default',alpha:false,antialias:false,preserveDrawingBuffer:false});
 document.getElementById('world').appendChild(gl.domElement);
 export const canvas=gl.domElement;
-const buffer=new T.WebGLRenderTarget(1,1,{minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,generateMipmaps:true});
+const depthMap=new T.DepthTexture(1,1,T.UnsignedIntType);
+const worldTarget=new T.WebGLRenderTarget(1,1,{depthTexture:depthMap});
+const buffer=new T.WebGLRenderTarget(1,1,{depthBuffer:false,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,generateMipmaps:true});
 buffer.texture.generateMipmaps=true;
 const post=new T.Scene(),postCam=new T.OrthographicCamera(-1,1,1,-1,0,1);
 export const optics={softness:{value:.6},turn:{value:0}};
@@ -519,11 +423,12 @@ export function resize(scale=1,snapshot=false,target=0){
  detail=scale;
  const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight);
  const [width,height]=resolution(w,h,devicePixelRatio,scale,target,snapshot,maxEdge);
- const previous=buffer.samples;
+ const previous=worldTarget.samples;
  // Above QHD the native pixel density covers edges without a large MSAA buffer.
- buffer.samples=scale>.71&&width*height<=3700000?Math.min(gl.capabilities.maxSamples,4):0;
- if(previous!==buffer.samples)buffer.dispose();
+ worldTarget.samples=scale>.71&&width*height<=3700000?Math.min(gl.capabilities.maxSamples,4):0;
+ if(previous!==worldTarget.samples)worldTarget.dispose();
  if(canvas.width!==width||canvas.height!==height)gl.setSize(width,height,false);
+ worldTarget.setSize(canvas.width,canvas.height);
  buffer.setSize(canvas.width,canvas.height);
  camera.aspect=w/h;camera.updateProjectionMatrix();grade.uniforms.aspect.value=w/h;
 }
@@ -549,6 +454,7 @@ export function paint(t,beat=0,flash=0,edge=0,daylight=null,exploring=false){
  for(const fn of events)fn(t);
  setLight(camera,t,optics.softness.value,exploring,fx.storm.value,sun,power);
  filter(camera,detail,Math.max(fx.ruins.value,fx.grove.value));
- gl.setRenderTarget(buffer);gl.render(scene,camera);
+ gl.setRenderTarget(worldTarget);gl.render(scene,camera);
+ drawClouds();
  gl.setRenderTarget(null);gl.render(post,postCam)
 }

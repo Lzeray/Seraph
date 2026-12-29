@@ -111,3 +111,14 @@ clock.hold();
 assert.deepEqual(clock.weights,[1,0,0,0]);
 assert.equal(clock.sleep,1);
 console.log('Sky cycle, replay lighting, gradual flower closing and reopening verified.');
+
+// Replay immediately after switching from a fresh journey to free flight.
+clock.reset(3);
+clock.advance(.15);
+clock.hold();
+assert.ok(Math.abs(clock.weights.reduce((a,b)=>a+b)-1)<1e-8);
+clock.reset(3);
+clock.advance(36);
+assert.equal(clock.current,0);
+assert.equal(clock.sleep,1);
+console.log('Early replay and automatic night petals verified.');

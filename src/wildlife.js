@@ -1,20 +1,91 @@
 import * as T from 'three';
-import {scene,camera,fx,vec,TAU,clamp,smooth} from './render.js';
+import {scene,camera,fx,vec,TAU,clamp,smooth,flush,put,shape} from './render.js';
 import {perches} from './shrines.js';
-import {lampPositions} from './architecture.js';
+import {lampPositions,island,col,link,gem} from './architecture.js';
+import {bloom} from './blossom.js';
+import {grass} from './grass.js';
+import {fireflySound} from './sound.js';
+import {at} from './flight.js';
 
 const {sin,cos,PI}=Math;
 const ivory=0xfff0d0,cream=0xffdb9c,ink=0x251a32,rose=0xff9990,ochre=0xffb636;
-// Level patches beside the path. Only three of the islands have a rabbit.
+// These two islands are visible at the start and end of the camera path.
+const terraces=[[-23.7,56.4,249,6.6,0xffedde],[1.5,235.9,-1097,7.8,0xffdfbe]];
 // [center X, ground Y, center Z, radius, optional coat color]
 const clearings=[
  [-18.5,10.6,167,3.35,0xffedcd],[13,8,185,3.7],[16,10.6,167,3.8],[-13,18.4,109,3.4],
  [143,80.1,-401,5.25,0xc89069],[104,83.1,-445,4],[151,85.1,-456,4.1],
  [63,91.1,-503,3],[172,85.1,-449,5],[80,97.1,-526,4],
  [145,102.1,-550,3.4],[58,104.1,-537,3.6],[139.8,102.1,-615.6,3.65,0xe6d7cd],
- [69,92.1,-665,4]
+ [69,92.1,-665,4],...terraces,
+ [164,85.1,-439,6.4],[142,90.1,-501,4.7],[64,104.1,-578,5],[81,92.1,-650,3.8],
+ [101,83.1,-429,5.4],[150,102.1,-566,5.6],[163,85.1,-467,5.8],[154,80.1,-394,5.6]
 ];
 const shoals=[[118,79,-413],[123,92,-482],[119,92,-513],[101,103,-565]];
+// The compass marks a habitat, never a moving target.
+export function nearestHabitat(kind){
+ const spots=kind==='Rabbits'?clearings.filter(a=>a[4]):kind==='Owls'?perches.map(([p])=>p.toArray()):shoals;
+ return spots.map(a=>vec(...a.slice(0,3))).sort((a,b)=>
+   a.distanceToSquared(camera.position)-b.distanceToSquared(camera.position))[0]
+}
+function terracesAndFlowers(){
+ // Small cascades of leaves wrap around the lamps on the long stairs.
+ for(const p of lampPositions){
+  if(!(p.z>65||p.z<-790))continue;
+  const side=Math.sign(p.x);
+  for(let strand=0;strand<3;strand++){
+   const a=vec(p.x,p.y-.65,p.z);
+   for(let j=0;j<12;j++){
+    const u=j/11;
+    const b=vec(p.x+side*(.83+.24*strand+.17*sin(j)),p.y-.65-u*(5+strand),p.z+(strand-1)*.52+.22*sin(j*.7));
+    link(a,b,.048,0x697d36);
+    put(shape('ivy-leaf',()=>new T.OctahedronGeometry()),j%3===0?0xc1cf4f:0x84a53e,
+     b.x,b.y,b.z+(j%2?-.15:.15),.17,.41,.26,0,.45*sin(j),j,.6);
+    if((j+strand)%6===1)bloom(b.x,b.y,b.z+.26,.216,0xf6a7de,.77,j);
+    a.copy(b)
+   }
+  }
+ }
+ flush();
+ for(const [x,y,z,r] of terraces){
+  island(x,y-.22,z,r+1.6,12);
+  col(x,y-.14,z,r+.98,.28,0x93b650,0,1,32);
+  for(let i=0;i<34;i++){
+   const a=TAU*i/34,d=r+.77;
+   const X=x+d*cos(a),Z=z+d*sin(a);
+   const rock=shape('meadow-rock',()=>new T.DodecahedronGeometry(1));
+   put(rock,i%3===0?0xb7bd65:0x699947,X,y-.19,Z,.82,.39+.21*sin(i),1.08,0,.18,-a);
+   if(i%3===0){
+    for(let k=0;k<8;k++){
+     const px=X+1.26*cos(a)+.21*sin(k),pz=Z+1.26*sin(a);
+     link(vec(px,y-k*.54,pz),vec(X+1.26*cos(a)+.21*sin(k+1),y-(k+1)*.54,pz),.048,0x5d873b);
+     gem(px+.17*(k%2?1:-1),y-.54*k,pz,.193,.31,0x96bf54,0)
+    }
+   }
+  }
+  flush()
+ }
+ // Densely planted groups, with an open strip down the middle for the hares.
+ const shades=[0xfba2b0,0xfece60,0xfff3cf,0xda9eff,0x9888fe,0xff879e];
+ clearings.forEach(([x,y,z,r],i)=>{
+  const garden=r>6,groups=garden?10:4;
+  for(let k=0;k<groups;k++){
+   const a=2.4*k+i;
+   for(let j=0;j<(garden?5:3);j++){
+    const u=a+.19*sin(j*4),d=r*(.61+.28*(.5+.5*cos(j*2.7+k)));
+    const X=x+d*cos(u),Z=z+d*sin(u);
+    if(Math.abs(X-x)<r*.32&&Z>z)continue;
+    const size=(garden?.39:.24)*(.72+.38*cos(k+j*3));
+    const h=.19+size*1.35;
+    link(vec(X,y-.05,Z),vec(X,y+h,Z),.032,0x639647);
+    bloom(X,y+h,Z,size,shades[(k+i)%shades.length],.42+.32*cos(k),a+j);
+    gem(X,y+h+.063,Z,size*.235,size*.32,ochre,4)
+   }
+  }
+  if(i%4===3)flush()
+ });
+ flush()
+}
 const material=new T.ShaderMaterial({
  uniforms:fx,
  vertexShader:`
@@ -129,10 +200,10 @@ function makeRabbit(x,y,z,r,fur,index){
  const home=vec(x,y,z),start=home.clone(),goal=home.clone(),spot=home.clone();
  const away=vec();
  const accent=fur===0xc89069?0x9d694e:0xe9bf9f;
- let angle=index*.5,elapsed=0,duration=0,rest=3+index*.21,turn=0;
+ let angle=r>6?-.09:index*.5,elapsed=0,duration=0,rest=3.8+index%4*.48,turn=0;
  return (ball,t,dt,night)=>{
   const distance=spot.distanceTo(camera.position);
-  if(distance>56)return;
+  if(distance>90)return;
   const alert=1-smooth(5,12,distance);
   const sleeping=smooth(.52,.98,night)*(1-alert);
   if(elapsed>=duration){
@@ -166,7 +237,7 @@ function makeRabbit(x,y,z,r,fur,index){
    spot.lerpVectors(start,goal,(Math.floor(p*hops)+smooth(0,1,u))/hops)
   }
   const blink=Math.max(sleeping,smooth(.985,1,sin(t*1.77+index)));
-  joint(spot.x,spot.y,spot.z,angle);
+  joint(spot.x,spot.y,spot.z,angle,0,0,r>6?1.52:1.28);
   ball(0x67812f,0,.014,0,.43-hop*.09,.029,.66-hop*.09);
   joint(0,.52*hop,0,0,0,0,1.14);
   const breath=.012*sin(t*3);
@@ -288,14 +359,27 @@ function koi(ball,x,y,z,t,i){
 // Each glint follows a slow looping path among the grasses, with an
 // independent pulse. One additive point sprite draws its core and halo.
 function fireflies(){
- const seeds=[],points=[];
- for(const [x,y,z,r] of clearings){
-  for(let j=0;j<17;j++){
-   const a=j*2.4,b=r*(.33+.67*j/17);
-   points.push(x+b*cos(a),y+.24+((j*23)%17)*.184,z+b*sin(a));
+ const seeds=[],points=[],colonies=[];
+ function swarm(x,y,z,r,h,count){
+  const first=points.length;
+  for(let j=0;j<count;j++){
+   const a=j*2.4+x,b=r*Math.sqrt((j+.5)/count);
+   points.push(x+b*cos(a),y+.51+((j*23+.5)%count)*h/count,z+b*sin(a));
    seeds.push(x*.56+a,.7+.3*cos(j),.45+.53*sin(x+a))
   }
+  colonies.push({pos:vec(x,y+h*.45,z),first,r})
  }
+ for(const [x,y,z,r] of clearings)swarm(x,y,z,r,3.8,r>6?59:27);
+ for(const [x,y,z] of shoals)swarm(x,y,z,17,5,46);
+ for(const [point] of perches)swarm(point.x,point.y-5,point.z+2,7,5,21);
+ // Sparse swarms above the bridges and terraces, including the two ends of
+ // the route. These are world positions and stay behind as the pilot leaves.
+ for(let i=0;i<60;i+=2.5){
+  const p=at(i);
+  swarm(p.x,p.y-5,p.z,24,8,35)
+ }
+ swarm(-20,56,258,16,6,37);
+ swarm(0,235,-1088,14,7,37);
  const geo=new T.BufferGeometry();
  geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
  geo.setAttribute('phase',new T.Float32BufferAttribute(seeds,3));
@@ -311,27 +395,46 @@ function fireflies(){
     vec3 p=position+vec3(1.47*cos(u),.246*sin(u*1.33),1.32*sin(u*.83));
     vec4 eye=viewMatrix*vec4(p,1.);
     float d=length(eye.xyz);
-    float pulse=pow(.5+.5*sin(u*2.7+phase.z),3.);
-    intensity=(.09+pulse)*(cycle.x+.56*cycle.w)*(1.-smoothstep(27.,67.,d));
-    gl_PointSize=clamp(580.*(.74+.22*phase.z)/max(1.,d),3.,143.);
+    float pulse=pow(.5+.5*sin(u*2.7+phase.z),2.);
+    intensity=(.27+1.6*pulse)*min(1.,cycle.x*1.65+.65*cycle.w);
+    intensity*=smoothstep(.42,1.8,d)*(1.-smoothstep(42.,105.,d));
+    gl_PointSize=clamp(840.*(.74+.22*phase.z)/max(1.,d),12.,127.);
     gl_Position=projectionMatrix*eye;
    }`,
   fragmentShader:`
    varying float intensity;
    void main(){
     float d=length(gl_PointCoord-.5)*2.;
-    float glow=exp(-d*5.)*.46+exp(-d*d*435.)*1.95;
-    gl_FragColor=vec4(vec3(.94,1.,.392),glow*intensity);
+    float core=exp(-d*d*291.);
+    float halo=.38*exp(-d*5.)*(1.-smoothstep(.68,1.,d));
+    gl_FragColor=vec4(mix(vec3(.62,1.,.15),vec3(1.,.97,.45),core),(halo+core*2.3)*intensity);
    }`
  });
  const dots=new T.Points(geo,light);
  dots.visible=false;dots.renderOrder=11;scene.add(dots);
- return dots
+ const source=vec();
+ return (t,brightness,play)=>{
+  dots.visible=brightness>.01;
+  if(!dots.visible||!play)return;
+  let closest=Infinity,colony=null;
+  for(const candidate of colonies){
+   const d=camera.position.distanceTo(candidate.pos);
+   if(d<closest&&d<candidate.r+24){colony=candidate;closest=d}
+  }
+  if(!colony)return;
+  // Match a particular blinking light, including the small bob in the vertex shader.
+  const i=colony.first,u=t*seeds[i+1]+seeds[i];
+  source.set(points[i]+1.47*cos(u),points[i+1]+.246*sin(u*1.33),points[i+2]+1.32*sin(u*.83));
+  const pulse=.5+.5*sin(u*2.7+seeds[i+2]);
+  if(pulse>.79)fireflySound(camera,source,brightness*pulse)
+ }
 }
 
 export function makeWildlife(){
+ terracesAndFlowers();
  const tiny=new T.SphereGeometry(1,13,9);
  const patches=clearings.map(([x,y,z,r,fur],i)=>({
+  blades:grass(x,y,z,r,i+243),
   ground:grassland(x,y,z,r,127*(i+5)),
   rabbit:fur?makeRabbit(x,y,z,r,fur,i):null,
   center:vec(x,y,z)
@@ -340,31 +443,28 @@ export function makeWildlife(){
  const {mesh,add}=batch(tiny,1300);
  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
  mesh.frustumCulled=false;
- let visible=false;
+
  return function update(t,free,dt,weights){
-  if(!free&&!visible)return;
-  visible=free;
+
   const night=weights[0];
   const day=1-smooth(.03,.65,night+.41*weights[3]);
   mesh.count=0;
-  let nearby=false;
-  patches.forEach(({center,ground,rabbit},i)=>{
+
+  patches.forEach(({center,ground,blades,rabbit},i)=>{
    const d=center.distanceToSquared(camera.position);
-   ground.visible=free&&d<68*68;
+   ground.visible=d<96*96;blades.visible=d<44*44;
    if(!ground.visible)return;
-   nearby=true;
-   if(rabbit)rabbit(add,t,dt,night);
-   if(day>.04&&i%2===0&&d<46*46)butterflies(add,center.x,center.y,center.z,t,i,day)
+
+   if(rabbit)rabbit(add,t,free?dt:0,night);
+   if(day>.04&&(i%2===0||rabbit)&&d<60*60)butterflies(add,center.x,center.y,center.z,t,i,day)
   });
-  dots.visible=nearby&&night+.56*weights[3]>.01;
-  if(free){
-   moths(add,t,night+.86*weights[3]);
-   for(const [pos,yaw] of perches)owl(add,pos,yaw,t,night);
-   for(const [x,y,z] of shoals){
-    const p=camera.position;
-    if((x-p.x)**2+(y-p.y)**2+(z-p.z)**2>46**2)continue;
-    for(let i=0;i<4;i++)koi(add,x,y,z,t,i)
-   }
+  dots(t,Math.min(1,night*1.65+.65*weights[3]),free&&dt>0);
+  moths(add,t,night+.86*weights[3]);
+  for(const [pos,yaw] of perches)owl(add,pos,yaw,t,night);
+  for(const [x,y,z] of shoals){
+   const p=camera.position;
+   if((x-p.x)**2+(y-p.y)**2+(z-p.z)**2>46**2)continue;
+   for(let i=0;i<4;i++)koi(add,x,y,z,t,i)
   }
   mesh.visible=mesh.count>0;
   if(mesh.visible){

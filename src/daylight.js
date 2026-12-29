@@ -27,8 +27,8 @@ export function createDaylight(){
   }
   // Petals need more time than the sky to settle. Let evening start the
   // motion, and reverse it in place if the player changes their mind.
-  const target=weights[0]+.22*weights[3];
-  const step=seconds/5.6;
+  const target=Math.min(1,ease(Math.min(1,weights[0]*2))+.28*weights[3]);
+  const step=seconds/4.4;
   sleep+=Math.max(-step,Math.min(step,target-sleep));
   return weights
  }
@@ -36,6 +36,11 @@ export function createDaylight(){
   // An immediate Night → Replay must not freeze the old daylight mid-fade.
   // Auto, on the other hand, keeps its exact fractional phase.
   if(mode>=0)advance(6);
+  else if(blend<1){
+   // During handover there can still be some authored light from the
+   // previous shot. Complete that blend at the current time, without ticking.
+   blend=1;advance(0)
+  }
  }
  return {reset,choose,advance,hold,weights,get sleep(){return sleep},get mode(){return mode},get current(){return Math.round(phase)%4}}
 }

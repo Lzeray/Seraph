@@ -53,10 +53,12 @@
  </svg></div>
  <h1>Seraph</h1>
  <p class="tagline">A flight above the clouds</p>
- <button id="begin" disabled><svg><use href="#playIcon"/></svg><span>Preparing the sky…</span></button>
+ <div id="starts"><button id="begin" disabled><svg><use href="#playIcon"/></svg><span>Preparing the sky…</span></button>
+ <button id="meadow" disabled>Explore meadow</button></div>
  <!--film-->
  <div id="promise">2-minute journey <i></i> Free flight follows</div>
 </section>
+<button id="journeySky" class="pill ui" title="Change sky (T)" aria-label="Change sky" aria-keyshortcuts="T"><kbd>T</kbd><span>Journey sky</span></button>
 <div class="ui" id="caption"><div class="act"></div><div class="title"></div></div>
 <div class="ui" id="tour">
  <div class="row"><button id="pause" class="round" title="Pause (Space)" aria-label="Pause"><svg><use href="#pauseIcon"/></svg></button>
@@ -72,6 +74,8 @@
    <kbd>T</kbd><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.3"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2.2 2.2m11.6 11.6L20 20M4 20l2.2-2.2M17.8 6.2 20 4"/></svg>
    <span>Day · Auto</span>
   </button>
+  <button id="cruise" aria-pressed="false" aria-keyshortcuts="V" title="Fly forward without holding a key (V)"><kbd>V</kbd><span>Glide</span></button>
+  <button id="padMode" aria-pressed="false" title="Press W once to fly, again to stop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 15h20M12 15v5"/></svg>Touchpad <small>Off</small></button>
   <div id="skyPanel" class="panel" role="group" aria-label="Time of day" hidden>
    <label>Time of day</label>
    <button data-phase="-1" aria-pressed="true">Auto <small>4 min cycle</small></button>
@@ -87,11 +91,12 @@
  </div>
  <nav id="controls">
   <button class="pill" id="map" aria-expanded="false"><svg><use href="#compass"/></svg>Places</button>
-  <button class="round" id="again" title="Replay journey (R)" aria-label="Replay journey"><svg><use href="#replay"/></svg></button>
+  <button class="round" id="again" title="Replay journey (R)" aria-label="Replay journey"><svg><use href="#replay"/></svg><span></span></button>
   <button class="round" id="photo" title="Save a photo (P)" aria-label="Save a photo"><svg><use href="#photoIcon"/></svg></button>
   <button class="round" id="help" aria-expanded="false" title="Flight controls" aria-label="Flight controls">?</button>
  </nav>
  <div id="places" class="panel" hidden>
+  <label>Wildlife nearby</label><div id="habitats"></div>
   <label>Set a waypoint</label><div id="destinations"></div>
   <details id="wonders"><summary>Little wonders <span id="foundCount"></span></summary>
    <p>Follow a clue and fly close to say hello.</p><div id="clues"></div>
@@ -103,14 +108,14 @@
    <div>Look while flying <span>Move the mouse</span></div><div>Look at rest <span>Drag / Arrow keys</span></div><div>Lock / Release mouse <span>C / Esc</span></div>
    <div>Move <span>W A S D</span></div><div>Rise <span>Space / E</span></div>
    <div>Descend <span>Ctrl / Q</span></div><div>Boost <span>Shift</span></div>
-   <div>Time of day <span>T</span></div>
+   <div>Glide hands-free <span>V</span></div><div>Touchpad mode <span>Tap W to fly or stop</span></div><div>Time of day <span>T</span></div>
    <div>Change speed <span>Scroll</span></div><div>Lens settings <span>L</span></div><div>Hide controls <span>H</span></div>
    <div>Save a photo <span>P</span></div>
   </div>
   <div class="mobile">Drag the sky to look around. Move with the left stick and use the arrows to rise or descend.</div>
   <button id="speed">Speed · 1×</button>
  </div>
- <div id="hint"><span class="desktop">WASD + mouse to fly &nbsp; · &nbsp; Space to rise &nbsp; · &nbsp; Ctrl to descend &nbsp; · &nbsp; Shift to boost</span><span class="mobile">Drag to look &nbsp; · &nbsp; Left stick to fly</span></div>
+ <div id="hint"><span class="desktop">WASD + mouse to fly &nbsp; · &nbsp; Space to rise &nbsp; · &nbsp; Ctrl to descend &nbsp; · &nbsp; V to glide</span><span class="mobile">Drag to look &nbsp; · &nbsp; Left stick to fly</span></div>
 </section>
 <div id="toast" role="status"></div>
 <div id="error" hidden><span id="errorText">This flight needs WebGL 2. Open it in a recent browser with hardware acceleration enabled.</span><!--fallback--></div>
