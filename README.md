@@ -33,7 +33,9 @@ Look to the left around 0:39 for a small dedication. Choose Vesper Chapel in **P
 
 Hold **W**, **A**, **S** or **D** and move the mouse to turn. You can leave both mouse buttons up. At rest, drag to look around or use the arrow keys. For continuous turning past the screen edges, press **C** or select **Lock mouse** on the left. The cursor disappears and a small dot marks the center. Press **Esc** or **C** to release.
 
-**Touchpad** lets you steer on laptops that disable the pointer during typing. Turn it on at the left or [start in touchpad mode](https://lzeray.github.io/Seraph/?controls=touchpad). Tap **W**, release it and swipe to steer. Tap **W** again to stop. **V** toggles a slow glide with either control scheme.
+For simultaneous keyboard and touchpad control, [start with held WASD](https://lzeray.github.io/Seraph/?controls=wasd). If the pointer freezes while typing on Ubuntu or GNOME, see [Touchpad on GNOME](#touchpad-on-gnome).
+
+**Tap to fly** is an optional hands-free mode. Turn it on at the left or [start in tap mode](https://lzeray.github.io/Seraph/?controls=touchpad). Tap the scene or **W** to fly, then tap again to stop. Swipe with two fingers to turn even when the pointer reaches the edge. **V** toggles a slow glide with either control scheme.
 
 Open the time control on the left to choose **Night**, **Dawn**, **Day** or **Evening**. **Auto** completes one cycle every four minutes. **T** cycles through the options even while the mouse is locked. Click **Replay** on the bottom bar or press **R** to replay the same camera path and score under the current sky. The sky button also works during the journey and on the title screen. [Start under the stars](https://lzeray.github.io/Seraph/?sky=night). Auto holds the light for the journey and resumes when you take control. The night flight has no solar flares or white flashes.
 
@@ -45,6 +47,12 @@ There are six little encounters, one near each chapter. Search on your own or op
 | --- | --- | --- |
 | ![Lotus garden](docs/lotus.jpg) | ![Turning frames in a cloud bank](docs/storm.jpg) | ![Angel at sunset](docs/evening.jpg) |
 
+## Touchpad on GNOME
+
+Run `bash Seraph-GNOME.sh` from the project directory in a GNOME terminal. It checks **Disable While Typing**, temporarily turns it off if enabled and opens the live site with held WASD. This affects all apps in your desktop session. Leave the terminal open while playing. Return to it and press Enter to restore the previous value. Closing the browser alone will leave the launcher running.
+
+To check the setting manually, run `gsettings get org.gnome.desktop.peripherals.touchpad disable-while-typing`. If it was originally enabled and the launcher is forcibly terminated, run `gsettings set org.gnome.desktop.peripherals.touchpad disable-while-typing true` to restore it.
+
 ## Controls
 
 | Mode | Action | Control |
@@ -55,12 +63,12 @@ There are six little encounters, one near each chapter. Search on your own or op
 | Free flight | Lock or release the mouse | C to toggle, Esc to release |
 | Free flight | Look around | Move the mouse while flying, lock it, drag or use arrow keys |
 | Free flight | Fly and strafe | W A S D |
-| Free flight | Toggle glide | V, or tap W in touchpad mode |
+| Free flight | Toggle glide | V, or tap the scene in tap mode |
 | Free flight | Rise | Space or E |
 | Free flight | Descend | Ctrl or Q. Use Q when combining with W to avoid browser shortcuts. |
 | All | Change time of day | T or the time control on the left |
 | Free flight | Accelerate | Hold Shift |
-| Free flight | Change speed | Scroll or click the speed control under ? |
+| Free flight | Change speed | Use the speed control under ? or scroll in WASD mode |
 | Free flight | Set a waypoint | G or Places |
 | Both | Save a clean PNG | P or the camera icon on pause or in free flight |
 | Free flight | Replay with the current sky | R |

@@ -30,8 +30,12 @@ const daylight=createDaylight();
 let customSky=false,cruise=false;
 let lastPointer=null,lastMouse=null;
 const controlsKey='seraph.touchpad';
-let tapToFly=new URLSearchParams(location.search).get('controls')==='touchpad';
-try{tapToFly||=localStorage.getItem(controlsKey)==='true'}catch{}
+const requestedControls=new URLSearchParams(location.search).get('controls');
+let tapToFly=requestedControls==='touchpad';
+// A launcher may request ordinary held WASD even after an earlier tap-mode visit.
+if(!requestedControls){
+ try{tapToFly=localStorage.getItem(controlsKey)==='true'}catch{}
+}
 const savedSky='seraph.sky.v2';
 let initialSky=new URLSearchParams(location.search).get('sky');
 try{initialSky??=sessionStorage.getItem(savedSky)}catch{}
@@ -69,16 +73,18 @@ function icon(id,symbol,title){
  b.setAttribute('aria-label',title);b.title=title
 }
 function showPad(){
+ body.classList.toggle('touchpad',tapToFly);
+ if(tapToFly)unlock();
  $('#padMode').setAttribute('aria-pressed',String(tapToFly));
  $('#padMode small').textContent=tapToFly?'On':'Off';
  $('#hint .desktop').textContent=tapToFly?
-  'Tap W to fly or stop  ·  Swipe to turn  ·  C to lock the cursor':
+  'Tap the scene to fly or stop  ·  Swipe with two fingers to turn':
   'WASD + mouse to fly  ·  Ctrl to descend  ·  V to glide'
 }
 $('#padMode').onclick=()=>{
  panel();resetMotion();tapToFly=!tapToFly;showPad();
  try{localStorage.setItem(controlsKey,String(tapToFly))}catch{}
- toast(tapToFly?'Touchpad on · Tap W to fly or stop':'Hold W to fly',2300)
+ toast(tapToFly?'Tap the scene to fly or stop':'Hold W to fly',2300)
 };
 function setCruise(on){
  cruise=on;
@@ -371,6 +377,9 @@ function lockError(){
 async function toggleLock(){
  if(locked()){unlock();return}
  if(mode!=='free'||loading)return;
+ if(tapToFly){
+  toast('Turn off tap controls to lock the mouse',2400);return
+ }
  if(!canvas.requestPointerLock){lockError();return}
  panel();
  if(drag&&canvas.hasPointerCapture(drag.id))canvas.releasePointerCapture(drag.id);
@@ -380,7 +389,7 @@ async function toggleLock(){
 $('#lock').onclick=toggleLock;
 document.addEventListener('pointerlockerror',lockError);
 document.addEventListener('pointerlockchange',()=>{
- if(locked()&&(mode!=='free'||loading)){unlock();return}
+ if(locked()&&(mode!=='free'||loading||tapToFly)){unlock();return}
  const on=locked();
  drag=null;lastPointer=lastMouse=null;
  body.classList.toggle('mouse-look',on);
@@ -400,6 +409,7 @@ function turnWithMouse(e){
  if(mode!=='free'||paused||loading)return;
  const previous=lastMouse;
  lastMouse={x:e.clientX,y:e.clientY};
+ if(drag?.tap&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6)drag.tap=false;
  const held=locked();
  if(!held&&!cruise&&!drag&&!travel.some(code=>keys.has(code)))return;
  let dx=e.movementX||0,dy=e.movementY||0;
@@ -432,12 +442,28 @@ document.addEventListener('mouseleave',()=>lastPointer=lastMouse=null);
 canvas.onpointerdown=e=>{
  if(mode!=='free'||drag||locked())return;
  if(hidden&&e.pointerType==='touch')clean(false);
- panel();drag={id:e.pointerId,x:e.clientX,y:e.clientY};
- lastMouse=drag;
- canvas.setPointerCapture(e.pointerId)
+ const tap=tapToFly&&e.button===0&&e.pointerType==='mouse'&&!document.querySelector('.panel:not([hidden])');
+ panel();drag={id:e.pointerId,x:e.clientX,y:e.clientY,tap};
+ lastMouse={x:e.clientX,y:e.clientY};
+ if(!tapToFly||e.pointerType!=='mouse')canvas.setPointerCapture(e.pointerId)
 };
-canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
-canvas.onwheel=e=>{if(mode==='free')rate(speed*Math.exp(-e.deltaY*.0017))};
+window.addEventListener('pointerup',e=>{
+ if(e.pointerId!==drag?.id)return;
+ if(drag.tap&&e.target===canvas&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<=6)setCruise(!cruise);
+ drag=null
+},true);
+function cancelDrag(e){if(drag?.id===e.pointerId)drag=null}
+canvas.onlostpointercapture=cancelDrag;
+window.addEventListener('pointercancel',cancelDrag,true);
+// Laptop touchpads send two-finger motion as wheel deltas even when the
+// cursor is stationary. Let those deltas steer independently of mousemove.
+canvas.addEventListener('wheel',e=>{
+ if(mode!=='free'||paused||loading||e.ctrlKey||e.metaKey)return;
+ if(!tapToFly){rate(speed*Math.exp(-e.deltaY*.0017));return}
+ e.preventDefault();
+ const pixels=e.deltaMode===1?16:e.deltaMode===2?innerHeight:1;
+ look(clamp(e.deltaX*pixels,-140,140),clamp(e.deltaY*pixels,-140,140),.0032)
+},{passive:false});
 function joystick(e){
  if(e.pointerId!==stick.id)return;
  const r=joy.getBoundingClientRect();

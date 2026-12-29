@@ -188,3 +188,6 @@ kbd{font:600 11px Manrope,sans-serif;min-width:21px;padding:2px 4px;color:var(--
 @media (pointer:coarse) and (not (any-pointer:fine)){#padMode{display:none}}
 @media (pointer:coarse) and (any-pointer:fine){#lock,#cruise{display:inline-flex}}
 @media(max-height:520px){#flightOptions{gap:4px}#flightOptions>button{padding-block:3px}}
+
+.touchpad #lock,.touchpad #guide .scrollSpeed,.touchpad #guide .lockKey,body:not(.touchpad) #guide .tapKey{display:none}
+.touchpad[data-mode=free] canvas{cursor:crosshair}

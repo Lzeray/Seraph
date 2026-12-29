@@ -97,8 +97,17 @@ with sync_playwright() as pw:
         Math.abs(view[12]-startView[12])+Math.abs(view[14]-startView[14])>.02""")
     page.keyboard.press('w')
     assert js("$('cruise').ariaPressed==='false'")
+    # When the pointer is stationary a two-finger scroll must steer the
+    # camera, not just change the flight speed.
+    page.mouse.click(350,180)
+    assert js("$('cruise').ariaPressed==='true' && !document.pointerLockElement")
+    js("window.startView=view.slice()")
+    page.mouse.wheel(96,24)
+    page.wait_for_function("Math.abs(view[2]-startView[2])>.03")
+    page.mouse.click(350,180)
+    assert js("$('cruise').ariaPressed==='false'")
     page.locator('#padMode').click()
-    print("Tap W, release, steer and tap W to stop passed.", flush=True)
+    print("Tap W, scene taps and steering with a stationary pointer passed.", flush=True)
     for phase in ['Night','Dawn','Day','Evening','Auto']:
         page.keyboard.press('t')
         assert phase in js("$('skyButton').innerText")

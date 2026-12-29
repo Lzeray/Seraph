@@ -75,7 +75,7 @@
    <span>Day · Auto</span>
   </button>
   <button id="cruise" aria-pressed="false" aria-keyshortcuts="V" title="Fly forward without holding a key (V)"><kbd>V</kbd><span>Glide</span></button>
-  <button id="padMode" aria-pressed="false" title="Press W once to fly, again to stop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 15h20M12 15v5"/></svg>Touchpad <small>Off</small></button>
+  <button id="padMode" aria-pressed="false" title="Tap the scene to fly or stop. Swipe with two fingers to turn."><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 15h20M12 15v5"/></svg>Tap to fly <small>Off</small></button>
   <div id="skyPanel" class="panel" role="group" aria-label="Time of day" hidden>
    <label>Time of day</label>
    <button data-phase="-1" aria-pressed="true">Auto <small>4 min cycle</small></button>
@@ -105,11 +105,11 @@
  <div id="guide" class="panel" hidden>
   <label>Flight controls</label>
   <div class="desktop">
-   <div>Look while flying <span>Move the mouse</span></div><div>Look at rest <span>Drag / Arrow keys</span></div><div>Lock / Release mouse <span>C / Esc</span></div>
+   <div>Look while flying <span>Move the mouse</span></div><div>Look at rest <span>Drag / Arrow keys</span></div><div class="lockKey">Lock / Release mouse <span>C / Esc</span></div>
    <div>Move <span>W A S D</span></div><div>Rise <span>Space / E</span></div>
    <div>Descend <span>Ctrl / Q</span></div><div>Boost <span>Shift</span></div>
-   <div>Glide hands-free <span>V</span></div><div>Touchpad mode <span>Tap W to fly or stop</span></div><div>Time of day <span>T</span></div>
-   <div>Change speed <span>Scroll</span></div><div>Lens settings <span>L</span></div><div>Hide controls <span>H</span></div>
+   <div>Glide hands-free <span>V</span></div><div class="tapKey">Fly or stop <span>Tap the scene or W</span></div><div class="tapKey">Look around <span>Two-finger swipe</span></div><div>Time of day <span>T</span></div>
+   <div class="scrollSpeed">Change speed <span>Scroll</span></div><div>Lens settings <span>L</span></div><div>Hide controls <span>H</span></div>
    <div>Save a photo <span>P</span></div>
   </div>
   <div class="mobile">Drag the sky to look around. Move with the left stick and use the arrows to rise or descend.</div>
